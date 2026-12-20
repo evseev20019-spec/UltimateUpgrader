@@ -1,1 +1,7 @@
-{"parent":"ultimate_upgrader:block/upgrade_station"}
+
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "minecraft:item/nether_star"
+  }
+}
