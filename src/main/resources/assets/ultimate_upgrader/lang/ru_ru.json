@@ -1,1 +1,12 @@
-{"block.ultimate_upgrader.upgrade_station":"Станция улучшения"}
+
+{
+  "item.ultimate_upgrader.upgrade_token": "Апгрейдер скинов",
+  "screen.ultimate_upgrader.title": "АПГРЕЙД ПРЕДМЕТОВ",
+  "screen.ultimate_upgrader.source": "ИСХОДНЫЙ ПРЕДМЕТ",
+  "screen.ultimate_upgrader.target": "ЖЕЛАЕМЫЙ ПРЕДМЕТ",
+  "screen.ultimate_upgrader.upgrade": "ПРОКАЧАТЬ",
+  "message.ultimate_upgrader.fill_both": "Положи предметы в оба слота.",
+  "message.ultimate_upgrader.invalid_pair": "Выбери предмет того же типа, но более высокого уровня.",
+  "message.ultimate_upgrader.success": "Улучшение успешно! Шанс: %1$s%%",
+  "message.ultimate_upgrader.fail": "Неудача! Исходный предмет потерян."
+}
