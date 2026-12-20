@@ -1,3 +1,4 @@
+
 package com.example.ultimateupgrader;
 
 import net.minecraft.client.gui.DrawContext;
@@ -34,9 +35,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
     private TextFieldWidget maxPriceField;
 
     private int catalogPage = 0;
-    private int lastRollId = -1;
 
-    private long animationStart = 0L;
     private float wheelRotation = 0;
 
     private final List<Integer> filteredItems = new ArrayList<>();
@@ -203,7 +202,6 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
             }
 
             int rawId = Registries.ITEM.getRawId(item);
-
             filteredItems.add(rawId);
         }
 
@@ -222,23 +220,11 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         }
     }
 
-    private void updateAnimation() {
-        int rollId = handler.getProperty(2);
+    private void updateAnimation(float delta) {
+        wheelRotation += delta * 360.0f;
 
-        if (rollId != lastRollId) {
-            lastRollId = rollId;
-            animationStart = System.currentTimeMillis();
-            wheelRotation = 0;
-        }
-
-        if (animationStart != 0L) {
-            long elapsed = System.currentTimeMillis() - animationStart;
-
-            if (elapsed < 3500) {
-                wheelRotation += 12.0f;
-            } else {
-                animationStart = 0L;
-            }
+        if (wheelRotation >= 360.0f) {
+            wheelRotation -= 360.0f;
         }
     }
 
@@ -361,9 +347,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         );
     }
 
-    private void drawSelectorOverlay(
-            DrawContext context
-    ) {
+    private void drawSelectorOverlay(DrawContext context) {
         context.fill(
                 x,
                 y,
@@ -545,6 +529,20 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                 false
         );
 
+        double chance = 0.0;
+
+        if (!input.isEmpty() && !target.isEmpty()) {
+            int inputValue = handler.getItemValue(input);
+            int targetValue = handler.getItemValue(target);
+
+            if (targetValue > 0) {
+                chance = Math.max(
+                        0.1,
+                        Math.min(90.0, 90.0 * inputValue / targetValue)
+                );
+            }
+        }
+
         context.drawText(
                 textRenderer,
                 "ШАНС УСПЕХА",
@@ -556,11 +554,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
 
         context.drawText(
                 textRenderer,
-                String.format(
-                        Locale.ROOT,
-                        "%.1f%%",
-                        handler.getProperty(0) / 10.0
-                ),
+                String.format(Locale.ROOT, "%.1f%%", chance),
                 203,
                 133,
                 ACCENT,
@@ -575,28 +569,6 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                 MUTED,
                 false
         );
-
-        int result = handler.getProperty(1);
-
-        if (result == 1) {
-            context.drawText(
-                    textRenderer,
-                    "УСПЕШНО!",
-                    190,
-                    158,
-                    ACCENT,
-                    false
-            );
-        } else if (result == 2) {
-            context.drawText(
-                    textRenderer,
-                    "НЕУДАЧА",
-                    195,
-                    158,
-                    RED,
-                    false
-            );
-        }
 
         context.drawText(
                 textRenderer,
@@ -679,7 +651,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
             int mouseY,
             float delta
     ) {
-        updateAnimation();
+        updateAnimation(delta);
 
         renderBackground(context);
 
