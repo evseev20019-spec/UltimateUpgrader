@@ -21,33 +21,32 @@ public class UpgradeScreenHandler extends ScreenHandler {
 
         upgradeInventory = new SimpleInventory(2);
 
-        addSlot(new Slot(upgradeInventory, 0, 70, 54) {
-            @Override
-            public boolean canInsert(ItemStack stack) {
-                return getTier(stack) >= 0;
-            }
-        });
+        // Left slot
+        addSlot(new Slot(upgradeInventory, 0, 78, 80));
 
-        addSlot(new Slot(upgradeInventory, 1, 250, 54) {
-            @Override
-            public boolean canInsert(ItemStack stack) {
-                return getTier(stack) >= 0;
-            }
-        });
+        // Right slot
+        addSlot(new Slot(upgradeInventory, 1, 418, 80));
 
+        // Player inventory
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
                 addSlot(new Slot(
                         inventory,
                         col + row * 9 + 9,
-                        92 + col * 18,
-                        126 + row * 18
+                        175 + col * 18,
+                        282 + row * 18
                 ));
             }
         }
 
+        // Hotbar
         for (int col = 0; col < 9; col++) {
-            addSlot(new Slot(inventory, col, 92 + col * 18, 184));
+            addSlot(new Slot(
+                    inventory,
+                    col,
+                    175 + col * 18,
+                    340
+            ));
         }
     }
 
@@ -57,6 +56,7 @@ public class UpgradeScreenHandler extends ScreenHandler {
 
     @Override
     public boolean onButtonClick(PlayerEntity player, int id) {
+
         if (id == 0) {
             chance = 30;
             return true;
