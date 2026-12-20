@@ -14,27 +14,29 @@ import net.minecraft.text.Text;
 public class UpgradeScreenHandler extends ScreenHandler {
 
     private final Inventory upgradeInventory;
+
     private int chance = 50;
+    private int multiplier = 1;
 
     public UpgradeScreenHandler(int syncId, PlayerInventory inventory) {
         super(UltimateUpgrader.UPGRADE_SCREEN_HANDLER, syncId);
 
         upgradeInventory = new SimpleInventory(2);
 
-        // Left slot
-        addSlot(new Slot(upgradeInventory, 0, 78, 80));
+        // Input slot
+        addSlot(new Slot(upgradeInventory, 0, 42, 67));
 
-        // Right slot
-        addSlot(new Slot(upgradeInventory, 1, 418, 80));
+        // Target slot
+        addSlot(new Slot(upgradeInventory, 1, 278, 67));
 
-        // Player inventory
+        // Inventory
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
                 addSlot(new Slot(
                         inventory,
                         col + row * 9 + 9,
-                        175 + col * 18,
-                        282 + row * 18
+                        79 + col * 18,
+                        168 + row * 18
                 ));
             }
         }
@@ -44,8 +46,8 @@ public class UpgradeScreenHandler extends ScreenHandler {
             addSlot(new Slot(
                     inventory,
                     col,
-                    175 + col * 18,
-                    340
+                    79 + col * 18,
+                    226
             ));
         }
     }
@@ -54,39 +56,63 @@ public class UpgradeScreenHandler extends ScreenHandler {
         return chance;
     }
 
+    public int getMultiplier() {
+        return multiplier;
+    }
+
     @Override
     public boolean onButtonClick(PlayerEntity player, int id) {
 
-        if (id == 0) {
-            chance = 30;
-            return true;
-        }
+        switch (id) {
+            case 0:
+                multiplier = 2;
+                return true;
 
-        if (id == 1) {
-            chance = 50;
-            return true;
-        }
+            case 1:
+                multiplier = 4;
+                return true;
 
-        if (id == 2) {
-            chance = 70;
-            return true;
-        }
+            case 2:
+                multiplier = 8;
+                return true;
 
-        if (id == 3) {
-            performUpgrade(player);
-            return true;
-        }
+            case 3:
+                chance = 30;
+                return true;
 
-        return false;
+            case 4:
+                chance = 50;
+                return true;
+
+            case 5:
+                chance = 70;
+                return true;
+
+            case 6:
+                performUpgrade(player);
+                return true;
+
+            default:
+                return false;
+        }
     }
 
     private void performUpgrade(PlayerEntity player) {
+
         ItemStack source = upgradeInventory.getStack(0);
         ItemStack target = upgradeInventory.getStack(1);
 
         if (source.isEmpty() || target.isEmpty()) {
             player.sendMessage(
                     Text.translatable("message.ultimate_upgrader.fill_both"),
+                    true
+            );
+            return;
+        }
+
+        if (source.getCount() < multiplier) {
+            player.sendMessage(
+                    Text.literal("Недостаточно исходных предметов!"),
                     true
             );
             return;
@@ -104,6 +130,7 @@ public class UpgradeScreenHandler extends ScreenHandler {
         if (sourceTier < 0
                 || targetTier <= sourceTier
                 || !getBaseName(sourceName).equals(getBaseName(targetName))) {
+
             player.sendMessage(
                     Text.translatable("message.ultimate_upgrader.invalid_pair"),
                     true
@@ -111,28 +138,29 @@ public class UpgradeScreenHandler extends ScreenHandler {
             return;
         }
 
-        if (player.getRandom().nextInt(100) < chance) {
-            ItemStack result = target.copy();
-            result.setCount(1);
+        boolean success =
+                player.getRandom().nextInt(100) < chance;
 
-            if (!player.getInventory().insertStack(result)) {
-                player.dropItem(result, false);
+        source.decrement(multiplier);
+
+        if (success) {
+            for (int i = 0; i < multiplier; i++) {
+                ItemStack result = target.copy();
+                result.setCount(1);
+
+                if (!player.getInventory().insertStack(result)) {
+                    player.dropItem(result, false);
+                }
             }
 
-            source.decrement(1);
-
             player.sendMessage(
-                    Text.translatable(
-                            "message.ultimate_upgrader.success",
-                            chance
-                    ),
+                    Text.literal("УСПЕХ! Шанс: " + chance + "%"),
                     true
             );
-        } else {
-            source.decrement(1);
 
+        } else {
             player.sendMessage(
-                    Text.translatable("message.ultimate_upgrader.fail"),
+                    Text.literal("НЕУДАЧА! Предметы потеряны."),
                     true
             );
         }
@@ -142,9 +170,11 @@ public class UpgradeScreenHandler extends ScreenHandler {
     }
 
     private static int getTier(ItemStack stack) {
+
         if (stack.isEmpty()) return -1;
 
-        String name = Registries.ITEM.getId(stack.getItem()).getPath();
+        String name =
+                Registries.ITEM.getId(stack.getItem()).getPath();
 
         if (name.startsWith("wooden_")) return 0;
         if (name.startsWith("stone_")) return 1;
@@ -157,6 +187,7 @@ public class UpgradeScreenHandler extends ScreenHandler {
     }
 
     private static String getBaseName(String name) {
+
         String[] prefixes = {
                 "wooden_",
                 "stone_",
@@ -177,10 +208,16 @@ public class UpgradeScreenHandler extends ScreenHandler {
 
     @Override
     public ItemStack quickMove(PlayerEntity player, int index) {
+
         ItemStack empty = ItemStack.EMPTY;
+
+        if (index < 0 || index >= slots.size()) {
+            return empty;
+        }
+
         Slot slot = slots.get(index);
 
-        if (slot == null || !slot.hasStack()) {
+        if (!slot.hasStack()) {
             return empty;
         }
 
@@ -218,6 +255,7 @@ public class UpgradeScreenHandler extends ScreenHandler {
 
     @Override
     public void onClosed(PlayerEntity player) {
+
         super.onClosed(player);
 
         if (!player.getWorld().isClient) {
