@@ -9,11 +9,13 @@ import net.minecraft.text.Text;
 
 public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
 
+    private int selectedChance = 50;
+    private int selectedMultiplier = 1;
+
     private static final int BG = 0xFF111522;
     private static final int PANEL = 0xFF202638;
     private static final int GOLD = 0xFF82784F;
     private static final int WHITE = 0xFFE7E7EA;
-    private static final int RED = 0xFFFF414D;
 
     public UpgradeScreen(
             UpgradeScreenHandler handler,
@@ -22,9 +24,9 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
     ) {
         super(handler, inventory, title);
 
-        backgroundWidth = 512;
-        backgroundHeight = 420;
-        playerInventoryTitleY = 270;
+        backgroundWidth = 340;
+        backgroundHeight = 260;
+        playerInventoryTitleY = 150;
         titleX = 0;
         titleY = 0;
     }
@@ -36,27 +38,52 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         int x = (width - backgroundWidth) / 2;
         int y = (height - backgroundHeight) / 2;
 
-        // Chance buttons
-        addDrawableChild(ButtonWidget.builder(
-                Text.literal("30%"),
-                b -> client.interactionManager.clickButton(handler.syncId, 0)
-        ).dimensions(x + 385, y + 215, 39, 27).build());
+        // Multipliers
+        addDrawableChild(button(x + 112, y + 126, 30, "x2",
+                () -> setMultiplier(2, 0)));
 
-        addDrawableChild(ButtonWidget.builder(
-                Text.literal("50%"),
-                b -> client.interactionManager.clickButton(handler.syncId, 1)
-        ).dimensions(x + 426, y + 215, 39, 27).build());
+        addDrawableChild(button(x + 144, y + 126, 30, "x4",
+                () -> setMultiplier(4, 1)));
 
-        addDrawableChild(ButtonWidget.builder(
-                Text.literal("70%"),
-                b -> client.interactionManager.clickButton(handler.syncId, 2)
-        ).dimensions(x + 467, y + 215, 39, 27).build());
+        addDrawableChild(button(x + 176, y + 126, 30, "x8",
+                () -> setMultiplier(8, 2)));
 
-        // Upgrade button
-        addDrawableChild(ButtonWidget.builder(
-                Text.literal("⚒ ПРОКАЧАТЬ"),
-                b -> client.interactionManager.clickButton(handler.syncId, 3)
-        ).dimensions(x + 12, y + 215, 355, 27).build());
+        // Chances
+        addDrawableChild(button(x + 210, y + 126, 38, "30%",
+                () -> setChance(30, 3)));
+
+        addDrawableChild(button(x + 250, y + 126, 38, "50%",
+                () -> setChance(50, 4)));
+
+        addDrawableChild(button(x + 290, y + 126, 38, "70%",
+                () -> setChance(70, 5)));
+
+        // Upgrade
+        addDrawableChild(button(x + 8, y + 126, 100, "ПРОКАЧАТЬ",
+                () -> client.interactionManager.clickButton(handler.syncId, 6)));
+    }
+
+    private ButtonWidget button(
+            int x,
+            int y,
+            int width,
+            String text,
+            Runnable action
+    ) {
+        return ButtonWidget.builder(
+                Text.literal(text),
+                b -> action.run()
+        ).dimensions(x, y, width, 22).build();
+    }
+
+    private void setMultiplier(int value, int buttonId) {
+        selectedMultiplier = value;
+        client.interactionManager.clickButton(handler.syncId, buttonId);
+    }
+
+    private void setChance(int value, int buttonId) {
+        selectedChance = value;
+        client.interactionManager.clickButton(handler.syncId, buttonId);
     }
 
     @Override
@@ -69,212 +96,113 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         int x = (width - backgroundWidth) / 2;
         int y = (height - backgroundHeight) / 2;
 
-        // Main background
-        context.fill(x, y, x + 512, y + 420, BG);
+        // Main panel
+        context.fill(x, y, x + 340, y + 260, BG);
 
         // Side panels
-        context.fill(x + 12, y + 38, x + 160, y + 188, PANEL);
-        context.fill(x + 352, y + 38, x + 500, y + 188, PANEL);
+        context.fill(x + 8, y + 32, x + 96, y + 112, PANEL);
+        context.fill(x + 244, y + 32, x + 332, y + 112, PANEL);
 
-        // Hexagon pattern
-        drawHexPattern(context, x + 12, y + 38, 148, 150);
-        drawHexPattern(context, x + 352, y + 38, 148, 150);
+        context.drawBorder(x + 8, y + 32, 88, 80, GOLD);
+        context.drawBorder(x + 244, y + 32, 88, 80, GOLD);
 
-        context.drawBorder(x + 12, y + 38, 148, 150, GOLD);
-        context.drawBorder(x + 352, y + 38, 148, 150, GOLD);
+        // Hexagon decoration - lightweight
+        for (int i = 0; i < 3; i++) {
+            int hx = x + 18 + i * 29;
+            int hy = y + 48;
 
-        // Central circular gauge
-        drawGauge(context, x + 256, y + 112);
+            drawHex(context, hx, hy, GOLD);
+            drawHex(context, hx + 236, hy, GOLD);
+        }
 
-        // Main title
+        // Gauge
+        drawGauge(context, x + 170, y + 76);
+
+        // Title
         context.drawCenteredTextWithShadow(
                 textRenderer,
                 Text.translatable("screen.ultimate_upgrader.title"),
-                x + 256,
-                y + 7,
+                x + 170,
+                y + 8,
                 WHITE
         );
 
-        // Left panel text
+        // Left slot hint
         context.drawCenteredTextWithShadow(
                 textRenderer,
-                Text.literal("Выбери"),
-                x + 86,
-                y + 116,
+                Text.literal("ВЫБЕРИ ПРЕДМЕТ"),
+                x + 52,
+                y + 89,
                 WHITE
         );
 
+        // Right slot hint
         context.drawCenteredTextWithShadow(
                 textRenderer,
-                Text.literal("предмет для"),
-                x + 86,
-                y + 132,
+                Text.literal("ВЫБЕРИ ЦЕЛЬ"),
+                x + 288,
+                y + 89,
                 WHITE
         );
 
+        // Gauge text
         context.drawCenteredTextWithShadow(
                 textRenderer,
-                Text.literal("апгрейда"),
-                x + 86,
-                y + 148,
-                WHITE
+                Text.literal(selectedChance + ".00%"),
+                x + 170,
+                y + 68,
+                0xFFFF414D
         );
 
         context.drawCenteredTextWithShadow(
                 textRenderer,
-                Text.literal("Перетащи из"),
-                x + 86,
-                y + 168,
-                0xFFAAAAAA
-        );
-
-        // Right panel text
-        context.drawCenteredTextWithShadow(
-                textRenderer,
-                Text.literal("Выбери"),
-                x + 426,
-                y + 116,
-                WHITE
-        );
-
-        context.drawCenteredTextWithShadow(
-                textRenderer,
-                Text.literal("желаемый"),
-                x + 426,
-                y + 132,
-                WHITE
-        );
-
-        context.drawCenteredTextWithShadow(
-                textRenderer,
-                Text.literal("предмет"),
-                x + 426,
-                y + 148,
-                WHITE
-        );
-
-        context.drawCenteredTextWithShadow(
-                textRenderer,
-                Text.literal("Нажми, чтобы"),
-                x + 426,
-                y + 168,
-                0xFFAAAAAA
+                Text.literal("ШАНС"),
+                x + 170,
+                y + 83,
+                0xFFB7B8C5
         );
 
         // Inventory title
         context.drawText(
                 textRenderer,
                 Text.translatable("container.inventory"),
-                x + 108,
-                y + 270,
+                x + 79,
+                y + 150,
                 WHITE,
                 false
         );
     }
 
-    private void drawGauge(DrawContext context, int centerX, int centerY) {
-
-        // Outer ticks
-        for (int i = 0; i < 64; i++) {
-            double angle = Math.PI * 2 * i / 64.0 - Math.PI / 2;
-
-            int radius = 82;
-            int px = centerX + (int) (Math.cos(angle) * radius);
-            int py = centerY + (int) (Math.sin(angle) * radius);
-
-            context.fill(px - 1, py - 3, px + 2, py + 4, 0xFF555B78);
-        }
-
-        // Ring
-        for (int i = 0; i < 120; i++) {
-            double angle = Math.PI * 2 * i / 120.0;
-
-            int px = centerX + (int) (Math.cos(angle) * 67);
-            int py = centerY + (int) (Math.sin(angle) * 67);
-
-            context.fill(px - 2, py - 2, px + 3, py + 3, 0xFF293246);
-        }
+    private void drawGauge(
+            DrawContext context,
+            int cx,
+            int cy
+    ) {
+        // Outer ring
+        context.fill(cx - 43, cy - 43, cx + 43, cy + 43, 0xFF30394E);
+        context.fill(cx - 37, cy - 37, cx + 37, cy + 37, BG);
 
         // Inner circle
-        context.fill(
-                centerX - 57,
-                centerY - 57,
-                centerX + 57,
-                centerY + 57,
-                0xFF101522
-        );
+        context.fill(cx - 30, cy - 30, cx + 30, cy + 30, 0xFF0B101B);
 
         // Pointer
-        context.fill(
-                centerX - 2,
-                centerY - 91,
-                centerX + 2,
-                centerY - 63,
-                0xFFFFD64A
-        );
-
-        // Percentage
-        context.drawCenteredTextWithShadow(
-                textRenderer,
-                Text.literal("50.00%"),
-                centerX,
-                centerY - 9,
-                RED
-        );
-
-        context.drawCenteredTextWithShadow(
-                textRenderer,
-                Text.literal("шанс"),
-                centerX,
-                centerY + 13,
-                0xFFB7B8C5
-        );
+        context.fill(cx - 1, cy - 48, cx + 2, cy - 34, 0xFFFFD64A);
     }
 
-    private void drawHexPattern(
+    private void drawHex(
             DrawContext context,
             int x,
             int y,
-            int width,
-            int height
-    ) {
-        for (int row = -1; row < 5; row++) {
-            for (int col = -1; col < 6; col++) {
-
-                int hx = x + col * 34 + (row % 2) * 17;
-                int hy = y + row * 39;
-
-                int color = 0xFF665E43;
-
-                line(context, hx + 9, hy, hx + 25, hy, color);
-                line(context, hx + 25, hy, hx + 34, hy + 15, color);
-                line(context, hx + 34, hy + 15, hx + 25, hy + 30, color);
-                line(context, hx + 25, hy + 30, hx + 9, hy + 30, color);
-                line(context, hx + 9, hy + 30, hx, hy + 15, color);
-                line(context, hx, hy + 15, hx + 9, hy, color);
-            }
-        }
-    }
-
-    private void line(
-            DrawContext context,
-            int x1,
-            int y1,
-            int x2,
-            int y2,
             int color
     ) {
-        int steps = Math.max(
-                Math.abs(x2 - x1),
-                Math.abs(y2 - y1)
-        );
-
-        for (int i = 0; i <= steps; i++) {
-            int px = x1 + (x2 - x1) * i / Math.max(1, steps);
-            int py = y1 + (y2 - y1) * i / Math.max(1, steps);
-
-            context.fill(px, py, px + 1, py + 1, color);
-        }
+        context.fill(x + 5, y, x + 17, y + 1, color);
+        context.fill(x + 2, y + 1, x + 5, y + 4, color);
+        context.fill(x + 17, y + 1, x + 20, y + 4, color);
+        context.fill(x, y + 4, x + 2, y + 12, color);
+        context.fill(x + 20, y + 4, x + 22, y + 12, color);
+        context.fill(x + 2, y + 12, x + 5, y + 15, color);
+        context.fill(x + 17, y + 12, x + 20, y + 15, color);
+        context.fill(x + 5, y + 15, x + 17, y + 16, color);
     }
 
     @Override
