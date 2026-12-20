@@ -1,3 +1,4 @@
+
 package com.example.ultimateupgrader;
 
 import net.minecraft.entity.player.PlayerEntity;
@@ -20,9 +21,7 @@ import java.util.List;
 import java.util.stream.StreamSupport;
 
 public class UpgradeScreenHandler extends ScreenHandler {
-
     private static final int SELECT_ITEM_BUTTON_BASE = 1000;
-
     private static final List<Item> CATALOG = buildCatalog();
 
     private final Inventory upgradeInventory;
@@ -30,10 +29,8 @@ public class UpgradeScreenHandler extends ScreenHandler {
 
     public UpgradeScreenHandler(int syncId, PlayerInventory playerInventory) {
         super(UltimateUpgrader.UPGRADE_SCREEN_HANDLER, syncId);
-
         upgradeInventory = new SimpleInventory(2);
 
-        // Слот исходного предмета
         addSlot(new Slot(upgradeInventory, 0, 42, 67) {
             @Override
             public boolean canInsert(ItemStack stack) {
@@ -41,8 +38,7 @@ public class UpgradeScreenHandler extends ScreenHandler {
             }
         });
 
-        // Слот выбранной награды
-        addSlot(new Slot(upgradeInventory, 1, 278, 67) {
+        addSlot(new Slot(upgradeInventory, 1, 367, 67) {
             @Override
             public boolean canInsert(ItemStack stack) {
                 return false;
@@ -54,26 +50,15 @@ public class UpgradeScreenHandler extends ScreenHandler {
             }
         });
 
-        // Инвентарь игрока
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                addSlot(new Slot(
-                        playerInventory,
-                        col + row * 9 + 9,
-                        79 + col * 18,
-                        168 + row * 18
-                ));
+                addSlot(new Slot(playerInventory, col + row * 9 + 9,
+                        79 + col * 18, 168 + row * 18));
             }
         }
 
-        // Хотбар
         for (int col = 0; col < 9; col++) {
-            addSlot(new Slot(
-                    playerInventory,
-                    col,
-                    79 + col * 18,
-                    226
-            ));
+            addSlot(new Slot(playerInventory, col, 79 + col * 18, 226));
         }
 
         addProperties(properties);
@@ -84,7 +69,7 @@ public class UpgradeScreenHandler extends ScreenHandler {
     }
 
     public static boolean isAllowedItem(ItemStack stack) {
-        if (stack.isEmpty() || stack.isOf(Items.AIR)) {
+        if (stack.isEmpty() || stack.isOf(Items.AIR) || stack.hasNbt()) {
             return false;
         }
 
@@ -107,96 +92,174 @@ public class UpgradeScreenHandler extends ScreenHandler {
                 .filter(item -> isAllowedItem(new ItemStack(item)))
                 .forEach(items::add);
 
-        items.sort(
-                Comparator
-                        .comparingDouble((Item item) ->
-                                getItemValue(new ItemStack(item)))
-                        .thenComparing(item ->
-                                Registries.ITEM.getId(item).toString())
-        );
+        items.sort(Comparator
+                .comparingInt((Item item) -> getItemValue(new ItemStack(item)))
+                .thenComparing(item -> Registries.ITEM.getId(item).toString()));
 
         return List.copyOf(items);
     }
 
-    public static double getItemValue(ItemStack stack) {
-        if (!isAllowedItem(stack)) {
-            return 0.0;
+    /**
+     * Стоимость предмета в Ultimate Coins.
+     */
+    public static int getItemValue(ItemStack stack) {
+        if (stack.isEmpty()) {
+            return 0;
         }
 
         String id = Registries.ITEM.getId(stack.getItem()).getPath();
 
-        double value = switch (stack.getRarity()) {
-            case COMMON -> 1.0;
-            case UNCOMMON -> 2.0;
-            case RARE -> 5.0;
-            case EPIC -> 12.0;
+        int value = switch (id) {
+            // Базовые ресурсы и блоки
+            case "dirt", "coarse_dirt", "rooted_dirt", "sand", "red_sand",
+                    "gravel", "clay_ball", "wheat_seeds", "beetroot_seeds" -> 1;
+
+            case "grass_block", "cobblestone", "stone", "netherrack",
+                    "end_stone", "deepslate", "tuff", "calcite",
+                    "andesite", "diorite", "granite" -> 2;
+
+            case "oak_log", "spruce_log", "birch_log", "jungle_log",
+                    "acacia_log", "dark_oak_log", "mangrove_log",
+                    "cherry_log", "bamboo_block" -> 4;
+
+            case "coal" -> 8;
+            case "raw_iron", "raw_copper" -> 15;
+            case "raw_gold" -> 25;
+
+            case "copper_ingot" -> 10;
+            case "iron_ingot" -> 35;
+            case "gold_ingot" -> 80;
+
+            case "redstone" -> 6;
+            case "lapis_lazuli" -> 20;
+            case "quartz" -> 15;
+            case "amethyst_shard" -> 25;
+
+            case "iron_block" -> 315;
+            case "gold_block" -> 720;
+            case "copper_block" -> 90;
+
+            // Драгоценные ресурсы
+            case "diamond" -> 400;
+            case "emerald" -> 250;
+            case "diamond_block" -> 3600;
+            case "emerald_block" -> 2250;
+
+            // Незерит
+            case "netherite_scrap" -> 300;
+            case "netherite_ingot" -> 1200;
+            case "netherite_block" -> 10800;
+
+            // Редкие предметы
+            case "nether_star" -> 5000;
+            case "elytra" -> 6000;
+            case "dragon_egg" -> 10000;
+            case "totem_of_undying" -> 1500;
+            case "trident" -> 2500;
+            case "heart_of_the_sea" -> 1200;
+            case "shulker_box" -> 800;
+            case "beacon" -> 7000;
+            case "conduit" -> 1000;
+            case "enchanted_golden_apple" -> 3000;
+            case "golden_apple" -> 180;
+            case "end_crystal" -> 400;
+            case "sponge", "wet_sponge" -> 200;
+            case "ancient_debris" -> 300;
+
+            case "obsidian" -> 12;
+            case "ender_pearl" -> 35;
+            case "blaze_rod" -> 45;
+            case "ghast_tear" -> 90;
+            case "slime_ball" -> 12;
+            case "prismarine_shard" -> 15;
+            case "prismarine_crystals" -> 25;
+            case "experience_bottle" -> 60;
+
+            default -> valueFromRarityAndMaterial(stack, id);
+        };
+
+        if (stack.isDamageable()) {
+            double durability = (double) (stack.getMaxDamage() - stack.getDamage())
+                    / Math.max(1, stack.getMaxDamage());
+
+            value = Math.max(1, (int) Math.ceil(value * Math.max(0.05, durability)));
+        }
+
+        return Math.max(1, value);
+    }
+
+    private static int valueFromRarityAndMaterial(ItemStack stack, String id) {
+        int value = switch (stack.getRarity()) {
+            case COMMON -> 5;
+            case UNCOMMON -> 25;
+            case RARE -> 120;
+            case EPIC -> 600;
         };
 
         if (id.startsWith("wooden_")) {
-            value = 4.0;
+            value = 8;
         } else if (id.startsWith("stone_")) {
-            value = 7.0;
+            value = 20;
         } else if (id.startsWith("golden_")) {
-            value = 10.0;
+            value = 60;
         } else if (id.startsWith("iron_")) {
-            value = 16.0;
+            value = 100;
         } else if (id.startsWith("diamond_")) {
-            value = 42.0;
+            value = 650;
         } else if (id.startsWith("netherite_")) {
-            value = 110.0;
-        } else if (id.equals("coal")) {
-            value = 2.0;
-        } else if (id.equals("raw_iron") || id.equals("raw_copper")) {
-            value = 3.0;
-        } else if (id.equals("raw_gold")) {
-            value = 5.0;
-        } else if (id.equals("iron_ingot") || id.equals("copper_ingot")) {
-            value = 5.0;
-        } else if (id.equals("gold_ingot")) {
-            value = 8.0;
-        } else if (id.equals("diamond")) {
-            value = 28.0;
-        } else if (id.equals("emerald")) {
-            value = 24.0;
-        } else if (id.equals("netherite_ingot")) {
-            value = 85.0;
-        } else if (id.equals("nether_star")) {
-            value = 180.0;
-        } else if (id.equals("elytra")) {
-            value = 160.0;
-        } else if (id.equals("dragon_egg")) {
-            value = 250.0;
+            value = 1800;
+        } else if (id.startsWith("leather_")) {
+            value = 45;
+        } else if (id.startsWith("chainmail_")) {
+            value = 180;
+        } else if (id.endsWith("_ore")) {
+            value = 35;
         } else if (id.endsWith("_block")) {
-            value *= 9.0;
+            value = Math.max(value, 40);
+        } else if (id.endsWith("_ingot")) {
+            value = Math.max(value, 30);
+        } else if (id.endsWith("_sword")) {
+            value = Math.max(value, 35);
+        } else if (id.endsWith("_pickaxe")) {
+            value = Math.max(value, 45);
+        } else if (id.endsWith("_axe")) {
+            value = Math.max(value, 35);
+        } else if (id.endsWith("_shovel") || id.endsWith("_hoe")) {
+            value = Math.max(value, 20);
+        } else if (id.endsWith("_helmet")) {
+            value = Math.max(value, 35);
+        } else if (id.endsWith("_chestplate")) {
+            value = Math.max(value, 60);
+        } else if (id.endsWith("_leggings")) {
+            value = Math.max(value, 50);
+        } else if (id.endsWith("_boots")) {
+            value = Math.max(value, 30);
         }
 
-        // Учитываем оставшуюся прочность
-        if (stack.isDamageable()) {
-            double durability =
-                    (double) (stack.getMaxDamage() - stack.getDamage())
-                            / stack.getMaxDamage();
-
-            value *= Math.max(0.05, durability);
+        if (id.contains("diamond")) {
+            value = Math.max(value, 400);
         }
 
-        return Math.max(0.1, value);
+        if (id.contains("netherite")) {
+            value = Math.max(value, 1200);
+        }
+
+        if (id.contains("ancient_debris")) {
+            value = Math.max(value, 300);
+        }
+
+        return value;
     }
 
-    public static double calculateChance(
-            ItemStack source,
-            ItemStack target
-    ) {
-        double sourceValue = getItemValue(source);
-        double targetValue = getItemValue(target);
+    public static double calculateChance(ItemStack source, ItemStack target) {
+        int sourceValue = getItemValue(source);
+        int targetValue = getItemValue(target);
 
-        if (sourceValue <= 0.0 || targetValue <= 0.0) {
+        if (sourceValue <= 0 || targetValue <= 0) {
             return 0.0;
         }
 
-        return Math.max(
-                0.1,
-                Math.min(90.0, 90.0 * sourceValue / targetValue)
-        );
+        return Math.max(0.1, Math.min(90.0, 90.0 * sourceValue / targetValue));
     }
 
     public int getChanceTenths() {
@@ -213,14 +276,11 @@ public class UpgradeScreenHandler extends ScreenHandler {
 
     @Override
     public boolean onButtonClick(PlayerEntity player, int id) {
-
-        // Запуск апгрейда
         if (id == 0) {
             performUpgrade(player);
             return true;
         }
 
-        // Выбор предмета из каталога
         if (id >= SELECT_ITEM_BUTTON_BASE) {
             int rawId = id - SELECT_ITEM_BUTTON_BASE;
 
@@ -230,14 +290,12 @@ public class UpgradeScreenHandler extends ScreenHandler {
 
             Item selected = Registries.ITEM.get(rawId);
 
-            if (selected == null
-                    || selected == Items.AIR
+            if (selected == null || selected == Items.AIR
                     || !isAllowedItem(new ItemStack(selected))) {
                 return false;
             }
 
             upgradeInventory.setStack(1, new ItemStack(selected));
-
             updateChanceProperty();
             sendContentUpdates();
 
@@ -256,43 +314,29 @@ public class UpgradeScreenHandler extends ScreenHandler {
         ItemStack target = upgradeInventory.getStack(1);
 
         if (source.isEmpty() || target.isEmpty()) {
-            player.sendMessage(
-                    Text.literal("Сначала положи предмет и выбери цель."),
-                    true
-            );
+            player.sendMessage(Text.literal("Сначала положи предмет и выбери цель."), true);
             return;
         }
 
         if (!isAllowedItem(source) || !isAllowedItem(target)) {
-            player.sendMessage(
-                    Text.literal("Этот предмет нельзя использовать в апгрейде."),
-                    true
-            );
+            player.sendMessage(Text.literal("Этот предмет нельзя использовать в апгрейде."), true);
             return;
         }
 
         if (source.isOf(target.getItem())) {
-            player.sendMessage(
-                    Text.literal("Выбери другой предмет."),
-                    true
-            );
+            player.sendMessage(Text.literal("Выбери другой предмет."), true);
             return;
         }
 
         double chance = calculateChance(source, target);
 
         if (chance <= 0.0) {
-            player.sendMessage(
-                    Text.literal("Не удалось рассчитать стоимость предметов."),
-                    true
-            );
+            player.sendMessage(Text.literal("Не удалось рассчитать стоимость предметов."), true);
             return;
         }
 
-        boolean success =
-                player.getRandom().nextDouble() * 100.0 < chance;
+        boolean success = player.getRandom().nextDouble() * 100.0 < chance;
 
-        // Ставка сгорает в любом случае
         source.decrement(1);
 
         if (source.isEmpty()) {
@@ -307,32 +351,20 @@ public class UpgradeScreenHandler extends ScreenHandler {
                 player.dropItem(reward, false);
             }
 
-            player.sendMessage(
-                    Text.literal(
-                            String.format(
-                                    java.util.Locale.ROOT,
-                                    "§aУСПЕХ! Получен %s (шанс %.1f%%)",
-                                    target.getName().getString(),
-                                    chance
-                            )
-                    ),
-                    true
-            );
-
+            player.sendMessage(Text.literal(String.format(
+                    java.util.Locale.ROOT,
+                    "§aУСПЕХ! Получен %s (шанс %.1f%%)",
+                    target.getName().getString(),
+                    chance
+            )), true);
         } else {
-            player.sendMessage(
-                    Text.literal(
-                            String.format(
-                                    java.util.Locale.ROOT,
-                                    "§cНЕУДАЧА! Предмет потерян (шанс %.1f%%)",
-                                    chance
-                            )
-                    ),
-                    true
-            );
+            player.sendMessage(Text.literal(String.format(
+                    java.util.Locale.ROOT,
+                    "§cНЕУДАЧА! Предмет потерян (шанс %.1f%%)",
+                    chance
+            )), true);
         }
 
-        // Передаём результат клиенту для анимации
         properties.set(0, (int) Math.round(chance * 10.0));
         properties.set(1, success ? 1 : 0);
         properties.set(2, properties.get(2) + 1);
@@ -342,15 +374,10 @@ public class UpgradeScreenHandler extends ScreenHandler {
     }
 
     private void updateChanceProperty() {
-        properties.set(
-                0,
-                (int) Math.round(
-                        calculateChance(
-                                upgradeInventory.getStack(0),
-                                upgradeInventory.getStack(1)
-                        ) * 10.0
-                )
-        );
+        properties.set(0, (int) Math.round(calculateChance(
+                upgradeInventory.getStack(0),
+                upgradeInventory.getStack(1)
+        ) * 10.0));
     }
 
     @Override
@@ -373,8 +400,7 @@ public class UpgradeScreenHandler extends ScreenHandler {
                 return ItemStack.EMPTY;
             }
         } else {
-            if (!isAllowedItem(stack)
-                    || !insertItem(stack, 0, 1, false)) {
+            if (!isAllowedItem(stack) || !insertItem(stack, 0, 1, false)) {
                 return ItemStack.EMPTY;
             }
         }
@@ -411,7 +437,6 @@ public class UpgradeScreenHandler extends ScreenHandler {
                 player.getInventory().offerOrDrop(input);
             }
 
-            // Целевой предмет — только выбор, он не расходуется
             upgradeInventory.removeStack(1);
         }
     }
