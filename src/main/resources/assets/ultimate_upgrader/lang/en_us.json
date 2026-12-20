@@ -1,1 +1,12 @@
-{"block.ultimate_upgrader.upgrade_station":"Upgrade Station"}
+
+{
+  "item.ultimate_upgrader.upgrade_token": "Skin Upgrader",
+  "screen.ultimate_upgrader.title": "ITEM UPGRADE",
+  "screen.ultimate_upgrader.source": "INPUT ITEM",
+  "screen.ultimate_upgrader.target": "TARGET ITEM",
+  "screen.ultimate_upgrader.upgrade": "UPGRADE",
+  "message.ultimate_upgrader.fill_both": "Place an item in both slots.",
+  "message.ultimate_upgrader.invalid_pair": "Choose the same item type with a higher tier.",
+  "message.ultimate_upgrader.success": "Upgrade successful! Chance: %1$s%%",
+  "message.ultimate_upgrader.fail": "Upgrade failed! The input item was lost."
+}
