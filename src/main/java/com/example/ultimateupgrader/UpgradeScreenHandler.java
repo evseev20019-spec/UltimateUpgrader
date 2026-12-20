@@ -1,47 +1,48 @@
-        upgradeInventory.markDirty();
-        sendContentUpdates();
-    }
+package com.example.ultimateupgrader;
 
-    private static int getTier(ItemStack stack) {
-        String name = Registries.ITEM.getId(stack.getItem()).getPath();
-        for (int i = 0; i < TIERS.length; i++) if (name.startsWith(TIERS[i] + "_")) return i;
-        return -1;
-    }
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.entity.player.PlayerInventory;
+import net.minecraft.inventory.Inventory;
+import net.minecraft.inventory.SimpleInventory;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.registry.Registries;
+import net.minecraft.screen.ScreenHandler;
+import net.minecraft.screen.slot.Slot;
+import net.minecraft.text.Text;
+import net.minecraft.util.Identifier;
 
-    private static String getBaseName(ItemStack stack) {
-        String name = Registries.ITEM.getId(stack.getItem()).getPath();
-        for (String tier : TIERS) if (name.startsWith(tier + "_")) return name.substring(tier.length() + 1);
-        return name;
-    }
+public class UpgradeScreenHandler extends ScreenHandler {
+    private static final String[] TYPES = {"sword", "pickaxe", "axe", "shovel", "hoe"};
+    private static final String[] TIERS = {"wooden", "stone", "iron", "diamond", "netherite"};
 
-    @Override
-    public ItemStack quickMove(PlayerEntity player, int index) {
-        if (index < 0 || index >= slots.size() || index == 1) return ItemStack.EMPTY;
-        Slot slot = slots.get(index);
-        if (!slot.hasStack()) return ItemStack.EMPTY;
-        ItemStack stack = slot.getStack();
-        ItemStack copy = stack.copy();
-        if (index < 2) {
-            if (!insertItem(stack, 2, slots.size(), true)) return ItemStack.EMPTY;
-        } else if (!insertItem(stack, 0, 2, false)) {
-            return ItemStack.EMPTY;
+    private final Inventory upgradeInventory;
+    private int chance = 50;
+    private int multiplier = 1;
+
+    public UpgradeScreenHandler(int syncId, PlayerInventory playerInventory) {
+        super(UltimateUpgrader.UPGRADE_SCREEN_HANDLER, syncId);
+        upgradeInventory = new SimpleInventory(2);
+
+        addSlot(new Slot(upgradeInventory, 0, 70, 58));
+        addSlot(new Slot(upgradeInventory, 1, 370, 58) {
+            @Override public boolean canInsert(ItemStack stack) { return false; }
+            @Override public boolean canTakeItems(PlayerEntity player) { return false; }
+        });
+
+        for (int row = 0; row < 3; row++) {
+            for (int col = 0; col < 9; col++) {
+                addSlot(new Slot(playerInventory, col + row * 9 + 9,
+                        149 + col * 18, 218 + row * 18));
+            }
         }
-        if (stack.isEmpty()) slot.setStack(ItemStack.EMPTY); else slot.markDirty();
-        if (stack.getCount() == copy.getCount()) return ItemStack.EMPTY;
-        slot.onTakeItem(player, stack);
-        return copy;
-    }
-
-    @Override
-    public boolean canUse(PlayerEntity player) { return true; }
-
-    @Override
-    public void onClosed(PlayerEntity player) {
-        super.onClosed(player);
-        if (!player.getWorld().isClient) {
-            ItemStack source = upgradeInventory.removeStack(0);
-            if (!source.isEmpty()) player.getInventory().offerOrDrop(source);
-            upgradeInventory.removeStack(1);
+        for (int col = 0; col < 9; col++) {
+            addSlot(new Slot(playerInventory, col, 149 + col * 18, 276));
         }
     }
-}
+
+    public int getChance() { return chance; }
+    public int getMultiplier() { return multiplier; }
+
+    public static Item getCatalogItem(int category, int tier) {
+        if (category < 0 || category >= TYPES.length || tier < 0 || tier >= TIERS.length) {
