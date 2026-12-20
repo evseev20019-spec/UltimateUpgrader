@@ -1,393 +1,443 @@
 
 package com.example.ultimateupgrader;
 
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.client.gui.widget.ButtonWidget;
+import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.player.PlayerInventory;
+import net.minecraft.inventory.Inventory;
+import net.minecraft.inventory.SimpleInventory;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.registry.Registries;
+import net.minecraft.screen.ArrayPropertyDelegate;
+import net.minecraft.screen.PropertyDelegate;
+import net.minecraft.screen.ScreenHandler;
+import net.minecraft.screen.slot.Slot;
 import net.minecraft.text.Text;
-import net.minecraft.util.math.MathHelper;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.stream.StreamSupport;
 
-public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
+public class UpgradeScreenHandler extends ScreenHandler {
+    private static final int SELECT_ITEM_BUTTON_BASE = 1000;
+    private static final List<Item> CATALOG = buildCatalog();
 
-    private static final int BG = 0xF20C111D;
-    private static final int PANEL = 0xFF192334;
-    private static final int ACCENT = 0xFF58B7E8;
-    private static final int MUTED = 0xFF9BAABD;
-    private static final int GOLD = 0xFFFFC94A;
-    private static final int WHITE = 0xFFF2F6FC;
+    private final Inventory upgradeInventory;
+    private final PropertyDelegate properties = new ArrayPropertyDelegate(3);
 
-    private static final int ITEMS_PER_PAGE = 15;
+    public UpgradeScreenHandler(int syncId, PlayerInventory playerInventory) {
+        super(UltimateUpgrader.UPGRADE_SCREEN_HANDLER, syncId);
+        upgradeInventory = new SimpleInventory(2);
 
-    private int catalogPage;
-    private int observedRollId;
-    private long animationStart;
+        addSlot(new Slot(upgradeInventory, 0, 42, 67) {
+            @Override
+            public boolean canInsert(ItemStack stack) {
+                return !stack.isEmpty() && isAllowedItem(stack);
+            }
+        });
 
-    private boolean animationSuccess;
-    private boolean animating;
+        addSlot(new Slot(upgradeInventory, 1, 367, 67) {
+            @Override
+            public boolean canInsert(ItemStack stack) {
+                return false;
+            }
 
-    public UpgradeScreen(
-            UpgradeScreenHandler handler,
-            PlayerInventory inventory,
-            Text title
-    ) {
-        super(handler, inventory, title);
+            @Override
+            public boolean canTakeItems(PlayerEntity player) {
+                return false;
+            }
+        });
 
-        backgroundWidth = 460;
-        backgroundHeight = 300;
+        for (int row = 0; row < 3; row++) {
+            for (int col = 0; col < 9; col++) {
+                addSlot(new Slot(playerInventory, col + row * 9 + 9,
+                        79 + col * 18, 168 + row * 18));
+            }
+        }
 
-        playerInventoryTitleY = 150;
-        titleX = 12;
-        titleY = 8;
+        for (int col = 0; col < 9; col++) {
+            addSlot(new Slot(playerInventory, col, 79 + col * 18, 226));
+        }
 
-        observedRollId = handler.getRollId();
+        addProperties(properties);
+    }
+
+    public static List<Item> getCatalog() {
+        return CATALOG;
+    }
+
+    public static boolean isAllowedItem(ItemStack stack) {
+        if (stack.isEmpty() || stack.isOf(Items.AIR) || stack.hasNbt()) {
+            return false;
+        }
+
+        String path = Registries.ITEM.getId(stack.getItem()).getPath();
+
+        return !path.contains("spawn_egg")
+                && !path.contains("potion")
+                && !path.contains("enchanted_book")
+                && !path.contains("written_book")
+                && !path.contains("writable_book")
+                && !path.contains("suspicious_stew")
+                && !path.contains("filled_map");
+    }
+
+    private static List<Item> buildCatalog() {
+        List<Item> items = new ArrayList<>();
+
+        StreamSupport.stream(Registries.ITEM.spliterator(), false)
+                .filter(item -> item != Items.AIR)
+                .filter(item -> isAllowedItem(new ItemStack(item)))
+                .forEach(items::add);
+
+        items.sort(Comparator
+                .comparingInt((Item item) -> getItemValue(new ItemStack(item)))
+                .thenComparing(item -> Registries.ITEM.getId(item).toString()));
+
+        return List.copyOf(items);
+    }
+
+    /**
+     * Стоимость предмета в Ultimate Coins.
+     */
+    public static int getItemValue(ItemStack stack) {
+        if (stack.isEmpty()) {
+            return 0;
+        }
+
+        String id = Registries.ITEM.getId(stack.getItem()).getPath();
+
+        int value = switch (id) {
+            // Базовые ресурсы и блоки
+            case "dirt", "coarse_dirt", "rooted_dirt", "sand", "red_sand",
+                    "gravel", "clay_ball", "wheat_seeds", "beetroot_seeds" -> 1;
+
+            case "grass_block", "cobblestone", "stone", "netherrack",
+                    "end_stone", "deepslate", "tuff", "calcite",
+                    "andesite", "diorite", "granite" -> 2;
+
+            case "oak_log", "spruce_log", "birch_log", "jungle_log",
+                    "acacia_log", "dark_oak_log", "mangrove_log",
+                    "cherry_log", "bamboo_block" -> 4;
+
+            case "coal" -> 8;
+            case "raw_iron", "raw_copper" -> 15;
+            case "raw_gold" -> 25;
+
+            case "copper_ingot" -> 10;
+            case "iron_ingot" -> 35;
+            case "gold_ingot" -> 80;
+
+            case "redstone" -> 6;
+            case "lapis_lazuli" -> 20;
+            case "quartz" -> 15;
+            case "amethyst_shard" -> 25;
+
+            case "iron_block" -> 315;
+            case "gold_block" -> 720;
+            case "copper_block" -> 90;
+
+            // Драгоценные ресурсы
+            case "diamond" -> 400;
+            case "emerald" -> 250;
+            case "diamond_block" -> 3600;
+            case "emerald_block" -> 2250;
+
+            // Незерит
+            case "netherite_scrap" -> 300;
+            case "netherite_ingot" -> 1200;
+            case "netherite_block" -> 10800;
+
+            // Редкие предметы
+            case "nether_star" -> 5000;
+            case "elytra" -> 6000;
+            case "dragon_egg" -> 10000;
+            case "totem_of_undying" -> 1500;
+            case "trident" -> 2500;
+            case "heart_of_the_sea" -> 1200;
+            case "shulker_box" -> 800;
+            case "beacon" -> 7000;
+            case "conduit" -> 1000;
+            case "enchanted_golden_apple" -> 3000;
+            case "golden_apple" -> 180;
+            case "end_crystal" -> 400;
+            case "sponge", "wet_sponge" -> 200;
+            case "ancient_debris" -> 300;
+
+            case "obsidian" -> 12;
+            case "ender_pearl" -> 35;
+            case "blaze_rod" -> 45;
+            case "ghast_tear" -> 90;
+            case "slime_ball" -> 12;
+            case "prismarine_shard" -> 15;
+            case "prismarine_crystals" -> 25;
+            case "experience_bottle" -> 60;
+
+            default -> valueFromRarityAndMaterial(stack, id);
+        };
+
+        if (stack.isDamageable()) {
+            double durability = (double) (stack.getMaxDamage() - stack.getDamage())
+                    / Math.max(1, stack.getMaxDamage());
+
+            value = Math.max(1, (int) Math.ceil(value * Math.max(0.05, durability)));
+        }
+
+        return Math.max(1, value);
+    }
+
+    private static int valueFromRarityAndMaterial(ItemStack stack, String id) {
+        int value = switch (stack.getRarity()) {
+            case COMMON -> 5;
+            case UNCOMMON -> 25;
+            case RARE -> 120;
+            case EPIC -> 600;
+        };
+
+        if (id.startsWith("wooden_")) {
+            value = 8;
+        } else if (id.startsWith("stone_")) {
+            value = 20;
+        } else if (id.startsWith("golden_")) {
+            value = 60;
+        } else if (id.startsWith("iron_")) {
+            value = 100;
+        } else if (id.startsWith("diamond_")) {
+            value = 650;
+        } else if (id.startsWith("netherite_")) {
+            value = 1800;
+        } else if (id.startsWith("leather_")) {
+            value = 45;
+        } else if (id.startsWith("chainmail_")) {
+            value = 180;
+        } else if (id.endsWith("_ore")) {
+            value = 35;
+        } else if (id.endsWith("_block")) {
+            value = Math.max(value, 40);
+        } else if (id.endsWith("_ingot")) {
+            value = Math.max(value, 30);
+        } else if (id.endsWith("_sword")) {
+            value = Math.max(value, 35);
+        } else if (id.endsWith("_pickaxe")) {
+            value = Math.max(value, 45);
+        } else if (id.endsWith("_axe")) {
+            value = Math.max(value, 35);
+        } else if (id.endsWith("_shovel") || id.endsWith("_hoe")) {
+            value = Math.max(value, 20);
+        } else if (id.endsWith("_helmet")) {
+            value = Math.max(value, 35);
+        } else if (id.endsWith("_chestplate")) {
+            value = Math.max(value, 60);
+        } else if (id.endsWith("_leggings")) {
+            value = Math.max(value, 50);
+        } else if (id.endsWith("_boots")) {
+            value = Math.max(value, 30);
+        }
+
+        if (id.contains("diamond")) {
+            value = Math.max(value, 400);
+        }
+
+        if (id.contains("netherite")) {
+            value = Math.max(value, 1200);
+        }
+
+        if (id.contains("ancient_debris")) {
+            value = Math.max(value, 300);
+        }
+
+        return value;
+    }
+
+    public static double calculateChance(ItemStack source, ItemStack target) {
+        int sourceValue = getItemValue(source);
+        int targetValue = getItemValue(target);
+
+        if (sourceValue <= 0 || targetValue <= 0) {
+            return 0.0;
+        }
+
+        return Math.max(0.1, Math.min(90.0, 90.0 * sourceValue / targetValue));
+    }
+
+    public int getChanceTenths() {
+        return properties.get(0);
+    }
+
+    public int getRollSuccess() {
+        return properties.get(1);
+    }
+
+    public int getRollId() {
+        return properties.get(2);
     }
 
     @Override
-    protected void init() {
-        super.init();
+    public boolean onButtonClick(PlayerEntity player, int id) {
+        if (id == 0) {
+            performUpgrade(player);
+            return true;
+        }
 
-        int x = (width - backgroundWidth) / 2;
-        int y = (height - backgroundHeight) / 2;
+        if (id >= SELECT_ITEM_BUTTON_BASE) {
+            int rawId = id - SELECT_ITEM_BUTTON_BASE;
 
-        addDrawableChild(
-                ButtonWidget.builder(
-                        Text.literal("◀"),
-                        button -> catalogPage = Math.max(0, catalogPage - 1)
-                ).dimensions(x + 318, y + 178, 34, 18).build()
-        );
+            if (rawId < 0 || rawId >= Registries.ITEM.size()) {
+                return false;
+            }
 
-        addDrawableChild(
-                ButtonWidget.builder(
-                        Text.literal("▶"),
-                        button -> {
-                            int maxPage = Math.max(
-                                    0,
-                                    (UpgradeScreenHandler.getCatalog().size() - 1)
-                                            / ITEMS_PER_PAGE
-                            );
+            Item selected = Registries.ITEM.get(rawId);
 
-                            catalogPage = Math.min(maxPage, catalogPage + 1);
-                        }
-                ).dimensions(x + 398, y + 178, 34, 18).build()
-        );
+            if (selected == null || selected == Items.AIR
+                    || !isAllowedItem(new ItemStack(selected))) {
+                return false;
+            }
 
-        addDrawableChild(
-                ButtonWidget.builder(
-                        Text.literal("УЛУЧШИТЬ"),
-                        button -> {
-                            if (client != null && client.interactionManager != null) {
-                                client.interactionManager.clickButton(handler.syncId, 0);
-                            }
-                        }
-                ).dimensions(x + 157, y + 126, 146, 22).build()
-        );
+            upgradeInventory.setStack(1, new ItemStack(selected));
+            updateChanceProperty();
+            sendContentUpdates();
+
+            return true;
+        }
+
+        return false;
     }
 
-    @Override
-    protected void drawBackground(
-            DrawContext context,
-            float delta,
-            int mouseX,
-            int mouseY
-    ) {
-        int x = (width - backgroundWidth) / 2;
-        int y = (height - backgroundHeight) / 2;
+    private void performUpgrade(PlayerEntity player) {
+        if (player.getWorld().isClient) {
+            return;
+        }
 
-        context.fill(x, y, x + backgroundWidth, y + backgroundHeight, BG);
-        context.fill(x, y, x + backgroundWidth, y + 27, 0xFF101927);
+        ItemStack source = upgradeInventory.getStack(0);
+        ItemStack target = upgradeInventory.getStack(1);
 
-        context.fill(x + 7, y + 34, x + 125, y + 112, PANEL);
-        context.fill(x + 300, y + 34, x + 453, y + 204, PANEL);
-        context.fill(x + 140, y + 34, x + 290, y + 112, 0xFF111B2A);
-        context.fill(x + 140, y + 115, x + 290, y + 153, 0xFF111B2A);
+        if (source.isEmpty() || target.isEmpty()) {
+            player.sendMessage(Text.literal("Сначала положи предмет и выбери цель."), true);
+            return;
+        }
 
-        context.drawBorder(x + 7, y + 34, 118, 78, 0xFF34465D);
-        context.drawBorder(x + 300, y + 34, 153, 170, 0xFF34465D);
-        context.drawBorder(x + 140, y + 34, 150, 78, 0xFF34465D);
+        if (!isAllowedItem(source) || !isAllowedItem(target)) {
+            player.sendMessage(Text.literal("Этот предмет нельзя использовать в апгрейде."), true);
+            return;
+        }
 
-        context.drawText(textRenderer, "ULTIMATE UPGRADER", x + 12, y + 9, WHITE, false);
-        context.drawText(textRenderer, "ТВОЙ ПРЕДМЕТ", x + 15, y + 39, ACCENT, false);
-        context.drawText(textRenderer, "ВЫБЕРИ ЦЕЛЬ", x + 310, y + 39, ACCENT, false);
+        if (source.isOf(target.getItem())) {
+            player.sendMessage(Text.literal("Выбери другой предмет."), true);
+            return;
+        }
 
-        ItemStack input = handler.getSlot(0).getStack();
+        double chance = calculateChance(source, target);
 
-        if (!input.isEmpty()) {
-            context.drawText(textRenderer, input.getName(), x + 15, y + 91, WHITE, false);
+        if (chance <= 0.0) {
+            player.sendMessage(Text.literal("Не удалось рассчитать стоимость предметов."), true);
+            return;
+        }
+
+        boolean success = player.getRandom().nextDouble() * 100.0 < chance;
+
+        source.decrement(1);
+
+        if (source.isEmpty()) {
+            upgradeInventory.setStack(0, ItemStack.EMPTY);
+        }
+
+        if (success) {
+            ItemStack reward = target.copy();
+            reward.setCount(1);
+
+            if (!player.getInventory().insertStack(reward)) {
+                player.dropItem(reward, false);
+            }
+
+            player.sendMessage(Text.literal(String.format(
+                    java.util.Locale.ROOT,
+                    "§aУСПЕХ! Получен %s (шанс %.1f%%)",
+                    target.getName().getString(),
+                    chance
+            )), true);
         } else {
-            context.drawText(
-                    textRenderer,
-                    "Положи предмет в слот",
-                    x + 15,
-                    y + 91,
-                    MUTED,
-                    false
-            );
+            player.sendMessage(Text.literal(String.format(
+                    java.util.Locale.ROOT,
+                    "§cНЕУДАЧА! Предмет потерян (шанс %.1f%%)",
+                    chance
+            )), true);
         }
 
-        ItemStack target = handler.getSlot(1).getStack();
+        properties.set(0, (int) Math.round(chance * 10.0));
+        properties.set(1, success ? 1 : 0);
+        properties.set(2, properties.get(2) + 1);
 
-        if (!target.isEmpty()) {
-            context.drawText(textRenderer, target.getName(), x + 145, y + 98, WHITE, false);
-        } else {
-            context.drawText(
-                    textRenderer,
-                    "Награда не выбрана",
-                    x + 145,
-                    y + 98,
-                    MUTED,
-                    false
-            );
-        }
-
-        drawWheel(context, x + 215, y + 72);
-
-        double chance = UpgradeScreenHandler.calculateChance(input, target);
-
-        String chanceText = chance <= 0.0
-                ? "—"
-                : String.format(java.util.Locale.ROOT, "%.1f%%", chance);
-
-        context.drawCenteredTextWithShadow(
-                textRenderer,
-                Text.literal(chanceText),
-                x + 215,
-                y + 61,
-                chance >= 50 ? GOLD : 0xFFFF6875
-        );
-
-        context.drawCenteredTextWithShadow(
-                textRenderer,
-                Text.literal("ШАНС УСПЕХА"),
-                x + 215,
-                y + 78,
-                MUTED
-        );
-
-        context.drawText(textRenderer, "КАТАЛОГ ПРЕДМЕТОВ", x + 310, y + 53, WHITE, false);
-
-        drawCatalog(context, x, y, mouseX, mouseY);
-
-        context.drawText(textRenderer, "ИНВЕНТАРЬ", x + 79, y + 150, WHITE, false);
-        context.fill(x + 74, y + 160, x + 244, y + 298, 0x33101A29);
-
-        if (animating) {
-            long elapsed = System.currentTimeMillis() - animationStart;
-
-            if (elapsed >= 1800L) {
-                animating = false;
-            }
-        }
-
-        if (!animating && observedRollId > 0) {
-            String result = animationSuccess ? "УСПЕШНО!" : "НЕУДАЧА";
-
-            context.drawCenteredTextWithShadow(
-                    textRenderer,
-                    Text.literal(result),
-                    x + 215,
-                    y + 145,
-                    animationSuccess ? 0xFF66E58A : 0xFFFF6875
-            );
-        }
+        upgradeInventory.markDirty();
+        sendContentUpdates();
     }
 
-    private void drawCatalog(
-            DrawContext context,
-            int x,
-            int y,
-            int mouseX,
-            int mouseY
-    ) {
-        List<Item> catalog = UpgradeScreenHandler.getCatalog();
-        int start = catalogPage * ITEMS_PER_PAGE;
-
-        for (int index = 0; index < ITEMS_PER_PAGE; index++) {
-            int catalogIndex = start + index;
-
-            int col = index % 5;
-            int row = index / 5;
-
-            int cellX = x + 310 + col * 28;
-            int cellY = y + 70 + row * 34;
-
-            context.fill(cellX, cellY, cellX + 26, cellY + 30, 0xFF101A28);
-            context.drawBorder(cellX, cellY, 26, 30, 0xFF34465D);
-
-            if (catalogIndex < catalog.size()) {
-                ItemStack stack = new ItemStack(catalog.get(catalogIndex));
-                context.drawItem(stack, cellX + 5, cellY + 6);
-            }
-        }
-
-        int maxPage = Math.max(0, (catalog.size() - 1) / ITEMS_PER_PAGE);
-
-        context.drawCenteredTextWithShadow(
-                textRenderer,
-                Text.literal((catalogPage + 1) + " / " + (maxPage + 1)),
-                x + 375,
-                y + 183,
-                MUTED
-        );
-    }
-
-    private void drawWheel(DrawContext context, int cx, int cy) {
-        int radius = 34;
-
-        double chance = UpgradeScreenHandler.calculateChance(
-                handler.getSlot(0).getStack(),
-                handler.getSlot(1).getStack()
-        );
-
-        int goldSegments = (int) Math.round(
-                MathHelper.clamp(chance, 0.1, 90.0) / 100.0 * 64.0
-        );
-
-        long elapsed = System.currentTimeMillis() - animationStart;
-
-        double progress = animating
-                ? MathHelper.clamp(elapsed / 1800.0, 0.0, 1.0)
-                : 1.0;
-
-        double finalAngle;
-
-        if (animationSuccess) {
-            finalAngle = -Math.PI / 2.0
-                    + (goldSegments / 64.0 * Math.PI * 2.0) / 2.0;
-        } else {
-            finalAngle = -Math.PI / 2.0 + Math.PI;
-        }
-
-        double angle = animating
-                ? -Math.PI / 2.0
-                    + (Math.PI * 2.0 * 5.0 * (1.0 - progress))
-                    + finalAngle * progress
-                : finalAngle;
-
-        context.fill(
-                cx - radius - 5,
-                cy - radius - 5,
-                cx + radius + 5,
-                cy + radius + 5,
-                0xFF34465D
-        );
-
-        context.fill(
-                cx - radius,
-                cy - radius,
-                cx + radius,
-                cy + radius,
-                0xFF0B1421
-        );
-
-        for (int i = 0; i < 64; i++) {
-            double a = -Math.PI / 2.0 + i * (Math.PI * 2.0 / 64.0);
-
-            int px = cx + (int) Math.round(Math.cos(a) * radius);
-            int py = cy + (int) Math.round(Math.sin(a) * radius);
-
-            int color = i < goldSegments ? GOLD : 0xFF52647A;
-
-            context.fill(px - 2, py - 2, px + 2, py + 2, color);
-        }
-
-        int pointerX = cx + (int) Math.round(Math.cos(angle) * (radius + 7));
-        int pointerY = cy + (int) Math.round(Math.sin(angle) * (radius + 7));
-
-        context.fill(pointerX - 3, pointerY - 3, pointerX + 3, pointerY + 3, WHITE);
-
-        context.fill(cx - 9, cy - 9, cx + 9, cy + 9, 0xFF192334);
-        context.drawBorder(cx - 9, cy - 9, 18, 18, GOLD);
+    private void updateChanceProperty() {
+        properties.set(0, (int) Math.round(calculateChance(
+                upgradeInventory.getStack(0),
+                upgradeInventory.getStack(1)
+        ) * 10.0));
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (button == 0) {
-            int x = (width - backgroundWidth) / 2;
-            int y = (height - backgroundHeight) / 2;
+    public ItemStack quickMove(PlayerEntity player, int index) {
+        if (index < 0 || index >= slots.size() || index == 1) {
+            return ItemStack.EMPTY;
+        }
 
-            int localX = (int) mouseX - x;
-            int localY = (int) mouseY - y;
+        Slot slot = slots.get(index);
 
-            if (localX >= 310 && localX < 450 && localY >= 70 && localY < 172) {
-                int col = (localX - 310) / 28;
-                int row = (localY - 70) / 34;
+        if (!slot.hasStack()) {
+            return ItemStack.EMPTY;
+        }
 
-                if (col >= 0 && col < 5 && row >= 0 && row < 3) {
-                    int index = catalogPage * ITEMS_PER_PAGE + row * 5 + col;
+        ItemStack stack = slot.getStack();
+        ItemStack original = stack.copy();
 
-                    List<Item> catalog = UpgradeScreenHandler.getCatalog();
-
-                    if (index < catalog.size()
-                            && client != null
-                            && client.interactionManager != null) {
-
-                        int rawId = net.minecraft.registry.Registries.ITEM
-                                .getRawId(catalog.get(index));
-
-                        client.interactionManager.clickButton(handler.syncId, 1000 + rawId);
-                    }
-
-                    return true;
-                }
+        if (index == 0) {
+            if (!insertItem(stack, 2, slots.size(), true)) {
+                return ItemStack.EMPTY;
+            }
+        } else {
+            if (!isAllowedItem(stack) || !insertItem(stack, 0, 1, false)) {
+                return ItemStack.EMPTY;
             }
         }
 
-        return super.mouseClicked(mouseX, mouseY, button);
+        if (stack.isEmpty()) {
+            slot.setStack(ItemStack.EMPTY);
+        } else {
+            slot.markDirty();
+        }
+
+        if (stack.getCount() == original.getCount()) {
+            return ItemStack.EMPTY;
+        }
+
+        slot.onTakeItem(player, stack);
+        updateChanceProperty();
+
+        return original;
     }
 
     @Override
-    public void render(
-            DrawContext context,
-            int mouseX,
-            int mouseY,
-            float delta
-    ) {
-        int currentRollId = handler.getRollId();
+    public boolean canUse(PlayerEntity player) {
+        return true;
+    }
 
-        if (currentRollId != observedRollId) {
-            observedRollId = currentRollId;
+    @Override
+    public void onClosed(PlayerEntity player) {
+        super.onClosed(player);
 
-            animationSuccess = handler.getRollSuccess() == 1;
-            animationStart = System.currentTimeMillis();
-            animating = true;
-        }
+        if (!player.getWorld().isClient) {
+            ItemStack input = upgradeInventory.removeStack(0);
 
-        renderBackground(context);
-
-        super.render(context, mouseX, mouseY, delta);
-
-        drawMouseoverTooltip(context, mouseX, mouseY);
-
-        int x = (width - backgroundWidth) / 2;
-        int y = (height - backgroundHeight) / 2;
-
-        int localX = mouseX - x;
-        int localY = mouseY - y;
-
-        if (localX >= 310 && localX < 450 && localY >= 70 && localY < 172) {
-            int col = (localX - 310) / 28;
-            int row = (localY - 70) / 34;
-
-            int index = catalogPage * ITEMS_PER_PAGE + row * 5 + col;
-
-            List<Item> catalog = UpgradeScreenHandler.getCatalog();
-
-            if (col >= 0 && col < 5
-                    && row >= 0 && row < 3
-                    && index < catalog.size()) {
-
-                context.drawTooltip(
-                        textRenderer,
-                        new ItemStack(catalog.get(index)).getName(),
-                        mouseX,
-                        mouseY
-                );
+            if (!input.isEmpty()) {
+                player.getInventory().offerOrDrop(input);
             }
+
+            upgradeInventory.removeStack(1);
         }
     }
 }
