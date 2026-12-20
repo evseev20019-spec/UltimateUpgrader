@@ -9,40 +9,202 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.registry.Registries;
 import net.minecraft.screen.ScreenHandler;
 import net.minecraft.screen.slot.Slot;
-import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 
 public class UpgradeScreenHandler extends ScreenHandler {
-    private static final String[] TYPES = {"sword", "pickaxe", "axe", "shovel", "hoe"};
-    private static final String[] TIERS = {"wooden", "stone", "iron", "diamond", "netherite"};
+
+    private static final String[] TYPES = {
+            "sword", "pickaxe", "axe", "shovel", "hoe"
+    };
+
+    private static final String[] TIERS = {
+            "wooden", "stone", "iron", "diamond", "netherite"
+    };
 
     private final Inventory upgradeInventory;
+
     private int chance = 50;
     private int multiplier = 1;
 
     public UpgradeScreenHandler(int syncId, PlayerInventory playerInventory) {
         super(UltimateUpgrader.UPGRADE_SCREEN_HANDLER, syncId);
+
         upgradeInventory = new SimpleInventory(2);
 
         addSlot(new Slot(upgradeInventory, 0, 70, 58));
+
         addSlot(new Slot(upgradeInventory, 1, 370, 58) {
-            @Override public boolean canInsert(ItemStack stack) { return false; }
-            @Override public boolean canTakeItems(PlayerEntity player) { return false; }
+            @Override
+            public boolean canInsert(ItemStack stack) {
+                return false;
+            }
+
+            @Override
+            public boolean canTakeItems(PlayerEntity player) {
+                return false;
+            }
         });
 
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                addSlot(new Slot(playerInventory, col + row * 9 + 9,
-                        149 + col * 18, 218 + row * 18));
+                addSlot(new Slot(
+                        playerInventory,
+                        col + row * 9 + 9,
+                        149 + col * 18,
+                        218 + row * 18
+                ));
             }
         }
+
         for (int col = 0; col < 9; col++) {
-            addSlot(new Slot(playerInventory, col, 149 + col * 18, 276));
+            addSlot(new Slot(
+                    playerInventory,
+                    col,
+                    149 + col * 18,
+                    276
+            ));
         }
     }
 
-    public int getChance() { return chance; }
-    public int getMultiplier() { return multiplier; }
+    public int getChance() {
+        return chance;
+    }
+
+    public int getMultiplier() {
+        return multiplier;
+    }
 
     public static Item getCatalogItem(int category, int tier) {
-        if (category < 0 || category >= TYPES.length || tier < 0 || tier >= TIERS.length) {
+        if (category < 0 || category >= TYPES.length
+                || tier < 0 || tier >= TIERS.length) {
+            return null;
+        }
+
+        String itemId = TIERS[tier] + "_" + TYPES[category];
+
+        Identifier identifier = new Identifier("minecraft", itemId);
+
+        if (!Registries.ITEM.containsId(identifier)) {
+            return null;
+        }
+
+        return Registries.ITEM.get(identifier);
+    }
+
+    public void setChance(int chance) {
+        this.chance = Math.max(1, Math.min(100, chance));
+    }
+
+    public void setMultiplier(int multiplier) {
+        if (multiplier == 2 || multiplier == 4 || multiplier == 8) {
+            this.multiplier = multiplier;
+        }
+    }
+
+    @Override
+    public boolean onButtonClick(PlayerEntity player, int id) {
+        if (id == 0) {
+            setMultiplier(2);
+            return true;
+        }
+
+        if (id == 1) {
+            setMultiplier(4);
+            return true;
+        }
+
+        if (id == 2) {
+            setMultiplier(8);
+            return true;
+        }
+
+        if (id == 3) {
+            setChance(30);
+            return true;
+        }
+
+        if (id == 4) {
+            setChance(50);
+            return true;
+        }
+
+        if (id == 5) {
+            setChance(70);
+            return true;
+        }
+
+        if (id == 6) {
+            performUpgrade(player);
+            return true;
+        }
+
+        return false;
+    }
+
+    private void performUpgrade(PlayerEntity player) {
+        if (player.getWorld().isClient) {
+            return;
+        }
+
+        ItemStack source = upgradeInventory.getStack(0);
+        ItemStack target = upgradeInventory.getStack(1);
+
+        if (source.isEmpty() || target.isEmpty()) {
+            return;
+        }
+
+        if (source.getCount() < multiplier) {
+            return;
+        }
+
+        if (source.getItem() == target.getItem()) {
+            return;
+        }
+
+        if (Math.random() * 100 >= chance) {
+            source.decrement(multiplier);
+
+            if (source.isEmpty()) {
+                upgradeInventory.setStack(0, ItemStack.EMPTY);
+            }
+
+            upgradeInventory.markDirty();
+            return;
+        }
+
+        source.decrement(multiplier);
+
+        if (source.isEmpty()) {
+            upgradeInventory.setStack(0, ItemStack.EMPTY);
+        }
+
+        ItemStack result = target.copy();
+        result.setCount(multiplier);
+
+        if (!player.getInventory().insertStack(result)) {
+            player.dropItem(result, false);
+        }
+
+        upgradeInventory.markDirty();
+    }
+
+    @Override
+    public boolean canUse(PlayerEntity player) {
+        return true;
+    }
+
+    @Override
+    public void onClosed(PlayerEntity player) {
+        super.onClosed(player);
+
+        if (!player.getWorld().isClient) {
+            ItemStack source = upgradeInventory.getStack(0);
+
+            if (!source.isEmpty()) {
+                if (!player.getInventory().insertStack(source)) {
+                    player.dropItem(source, false);
+                }
+            }
+        }
+    }
+}
