@@ -1,443 +1,788 @@
 
 package com.example.ultimateupgrader;
 
-import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.screen.ingame.HandledScreen;
+import net.minecraft.client.gui.widget.ButtonWidget;
+import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.inventory.Inventory;
-import net.minecraft.inventory.SimpleInventory;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.registry.Registries;
-import net.minecraft.screen.ArrayPropertyDelegate;
-import net.minecraft.screen.PropertyDelegate;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.screen.slot.Slot;
 import net.minecraft.text.Text;
+import net.minecraft.util.math.MathHelper;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
-import java.util.stream.StreamSupport;
+import java.util.Locale;
 
-public class UpgradeScreenHandler extends ScreenHandler {
-    private static final int SELECT_ITEM_BUTTON_BASE = 1000;
-    private static final List<Item> CATALOG = buildCatalog();
+public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
+    private static final int BG = 0xFF10141D;
+    private static final int PANEL = 0xFF1B222E;
+    private static final int PANEL_DARK = 0xFF151B25;
+    private static final int BORDER = 0xFF303B4B;
+    private static final int ACCENT = 0xFFB7F34A;
+    private static final int ACCENT_DARK = 0xFF6F9E25;
+    private static final int MUTED = 0xFF929EAF;
+    private static final int WHITE = 0xFFF2F5F9;
+    private static final int RED = 0xFFFF6675;
 
-    private final Inventory upgradeInventory;
-    private final PropertyDelegate properties = new ArrayPropertyDelegate(3);
+    private static final int ITEMS_PER_PAGE = 20;
 
-    public UpgradeScreenHandler(int syncId, PlayerInventory playerInventory) {
-        super(UltimateUpgrader.UPGRADE_SCREEN_HANDLER, syncId);
-        upgradeInventory = new SimpleInventory(2);
+    private int catalogPage;
+    private int observedRollId;
+    private long animationStart;
 
-        addSlot(new Slot(upgradeInventory, 0, 42, 67) {
-            @Override
-            public boolean canInsert(ItemStack stack) {
-                return !stack.isEmpty() && isAllowedItem(stack);
-            }
-        });
+    private boolean animationSuccess;
+    private boolean animating;
+    private boolean selectorOpen;
 
-        addSlot(new Slot(upgradeInventory, 1, 367, 67) {
-            @Override
-            public boolean canInsert(ItemStack stack) {
-                return false;
-            }
+    private TextFieldWidget searchField;
+    private TextFieldWidget minPriceField;
+    private TextFieldWidget maxPriceField;
 
-            @Override
-            public boolean canTakeItems(PlayerEntity player) {
-                return false;
-            }
-        });
+    private ButtonWidget upgradeButton;
 
-        for (int row = 0; row < 3; row++) {
-            for (int col = 0; col < 9; col++) {
-                addSlot(new Slot(playerInventory, col + row * 9 + 9,
-                        79 + col * 18, 168 + row * 18));
-            }
-        }
+    public UpgradeScreen(
+            UpgradeScreenHandler handler,
+            PlayerInventory inventory,
+            Text title
+    ) {
+        super(handler, inventory, title);
 
-        for (int col = 0; col < 9; col++) {
-            addSlot(new Slot(playerInventory, col, 79 + col * 18, 226));
-        }
+        backgroundWidth = 460;
+        backgroundHeight = 300;
 
-        addProperties(properties);
-    }
+        playerInventoryTitleY = 150;
+        titleX = 12;
+        titleY = 8;
 
-    public static List<Item> getCatalog() {
-        return CATALOG;
-    }
-
-    public static boolean isAllowedItem(ItemStack stack) {
-        if (stack.isEmpty() || stack.isOf(Items.AIR) || stack.hasNbt()) {
-            return false;
-        }
-
-        String path = Registries.ITEM.getId(stack.getItem()).getPath();
-
-        return !path.contains("spawn_egg")
-                && !path.contains("potion")
-                && !path.contains("enchanted_book")
-                && !path.contains("written_book")
-                && !path.contains("writable_book")
-                && !path.contains("suspicious_stew")
-                && !path.contains("filled_map");
-    }
-
-    private static List<Item> buildCatalog() {
-        List<Item> items = new ArrayList<>();
-
-        StreamSupport.stream(Registries.ITEM.spliterator(), false)
-                .filter(item -> item != Items.AIR)
-                .filter(item -> isAllowedItem(new ItemStack(item)))
-                .forEach(items::add);
-
-        items.sort(Comparator
-                .comparingInt((Item item) -> getItemValue(new ItemStack(item)))
-                .thenComparing(item -> Registries.ITEM.getId(item).toString()));
-
-        return List.copyOf(items);
-    }
-
-    /**
-     * Стоимость предмета в Ultimate Coins.
-     */
-    public static int getItemValue(ItemStack stack) {
-        if (stack.isEmpty()) {
-            return 0;
-        }
-
-        String id = Registries.ITEM.getId(stack.getItem()).getPath();
-
-        int value = switch (id) {
-            // Базовые ресурсы и блоки
-            case "dirt", "coarse_dirt", "rooted_dirt", "sand", "red_sand",
-                    "gravel", "clay_ball", "wheat_seeds", "beetroot_seeds" -> 1;
-
-            case "grass_block", "cobblestone", "stone", "netherrack",
-                    "end_stone", "deepslate", "tuff", "calcite",
-                    "andesite", "diorite", "granite" -> 2;
-
-            case "oak_log", "spruce_log", "birch_log", "jungle_log",
-                    "acacia_log", "dark_oak_log", "mangrove_log",
-                    "cherry_log", "bamboo_block" -> 4;
-
-            case "coal" -> 8;
-            case "raw_iron", "raw_copper" -> 15;
-            case "raw_gold" -> 25;
-
-            case "copper_ingot" -> 10;
-            case "iron_ingot" -> 35;
-            case "gold_ingot" -> 80;
-
-            case "redstone" -> 6;
-            case "lapis_lazuli" -> 20;
-            case "quartz" -> 15;
-            case "amethyst_shard" -> 25;
-
-            case "iron_block" -> 315;
-            case "gold_block" -> 720;
-            case "copper_block" -> 90;
-
-            // Драгоценные ресурсы
-            case "diamond" -> 400;
-            case "emerald" -> 250;
-            case "diamond_block" -> 3600;
-            case "emerald_block" -> 2250;
-
-            // Незерит
-            case "netherite_scrap" -> 300;
-            case "netherite_ingot" -> 1200;
-            case "netherite_block" -> 10800;
-
-            // Редкие предметы
-            case "nether_star" -> 5000;
-            case "elytra" -> 6000;
-            case "dragon_egg" -> 10000;
-            case "totem_of_undying" -> 1500;
-            case "trident" -> 2500;
-            case "heart_of_the_sea" -> 1200;
-            case "shulker_box" -> 800;
-            case "beacon" -> 7000;
-            case "conduit" -> 1000;
-            case "enchanted_golden_apple" -> 3000;
-            case "golden_apple" -> 180;
-            case "end_crystal" -> 400;
-            case "sponge", "wet_sponge" -> 200;
-            case "ancient_debris" -> 300;
-
-            case "obsidian" -> 12;
-            case "ender_pearl" -> 35;
-            case "blaze_rod" -> 45;
-            case "ghast_tear" -> 90;
-            case "slime_ball" -> 12;
-            case "prismarine_shard" -> 15;
-            case "prismarine_crystals" -> 25;
-            case "experience_bottle" -> 60;
-
-            default -> valueFromRarityAndMaterial(stack, id);
-        };
-
-        if (stack.isDamageable()) {
-            double durability = (double) (stack.getMaxDamage() - stack.getDamage())
-                    / Math.max(1, stack.getMaxDamage());
-
-            value = Math.max(1, (int) Math.ceil(value * Math.max(0.05, durability)));
-        }
-
-        return Math.max(1, value);
-    }
-
-    private static int valueFromRarityAndMaterial(ItemStack stack, String id) {
-        int value = switch (stack.getRarity()) {
-            case COMMON -> 5;
-            case UNCOMMON -> 25;
-            case RARE -> 120;
-            case EPIC -> 600;
-        };
-
-        if (id.startsWith("wooden_")) {
-            value = 8;
-        } else if (id.startsWith("stone_")) {
-            value = 20;
-        } else if (id.startsWith("golden_")) {
-            value = 60;
-        } else if (id.startsWith("iron_")) {
-            value = 100;
-        } else if (id.startsWith("diamond_")) {
-            value = 650;
-        } else if (id.startsWith("netherite_")) {
-            value = 1800;
-        } else if (id.startsWith("leather_")) {
-            value = 45;
-        } else if (id.startsWith("chainmail_")) {
-            value = 180;
-        } else if (id.endsWith("_ore")) {
-            value = 35;
-        } else if (id.endsWith("_block")) {
-            value = Math.max(value, 40);
-        } else if (id.endsWith("_ingot")) {
-            value = Math.max(value, 30);
-        } else if (id.endsWith("_sword")) {
-            value = Math.max(value, 35);
-        } else if (id.endsWith("_pickaxe")) {
-            value = Math.max(value, 45);
-        } else if (id.endsWith("_axe")) {
-            value = Math.max(value, 35);
-        } else if (id.endsWith("_shovel") || id.endsWith("_hoe")) {
-            value = Math.max(value, 20);
-        } else if (id.endsWith("_helmet")) {
-            value = Math.max(value, 35);
-        } else if (id.endsWith("_chestplate")) {
-            value = Math.max(value, 60);
-        } else if (id.endsWith("_leggings")) {
-            value = Math.max(value, 50);
-        } else if (id.endsWith("_boots")) {
-            value = Math.max(value, 30);
-        }
-
-        if (id.contains("diamond")) {
-            value = Math.max(value, 400);
-        }
-
-        if (id.contains("netherite")) {
-            value = Math.max(value, 1200);
-        }
-
-        if (id.contains("ancient_debris")) {
-            value = Math.max(value, 300);
-        }
-
-        return value;
-    }
-
-    public static double calculateChance(ItemStack source, ItemStack target) {
-        int sourceValue = getItemValue(source);
-        int targetValue = getItemValue(target);
-
-        if (sourceValue <= 0 || targetValue <= 0) {
-            return 0.0;
-        }
-
-        return Math.max(0.1, Math.min(90.0, 90.0 * sourceValue / targetValue));
-    }
-
-    public int getChanceTenths() {
-        return properties.get(0);
-    }
-
-    public int getRollSuccess() {
-        return properties.get(1);
-    }
-
-    public int getRollId() {
-        return properties.get(2);
+        observedRollId = handler.getRollId();
     }
 
     @Override
-    public boolean onButtonClick(PlayerEntity player, int id) {
-        if (id == 0) {
-            performUpgrade(player);
-            return true;
-        }
+    protected void init() {
+        super.init();
 
-        if (id >= SELECT_ITEM_BUTTON_BASE) {
-            int rawId = id - SELECT_ITEM_BUTTON_BASE;
+        int x = (width - backgroundWidth) / 2;
+        int y = (height - backgroundHeight) / 2;
 
-            if (rawId < 0 || rawId >= Registries.ITEM.size()) {
-                return false;
-            }
+        upgradeButton = ButtonWidget.builder(
+                Text.literal("УЛУЧШИТЬ"),
+                button -> {
+                    if (client != null && client.interactionManager != null) {
+                        client.interactionManager.clickButton(handler.syncId, 0);
+                    }
+                }
+        ).dimensions(x + 157, y + 126, 146, 22).build();
 
-            Item selected = Registries.ITEM.get(rawId);
+        addDrawableChild(upgradeButton);
 
-            if (selected == null || selected == Items.AIR
-                    || !isAllowedItem(new ItemStack(selected))) {
-                return false;
-            }
+        searchField = new TextFieldWidget(
+                textRenderer,
+                x + 14,
+                y + 43,
+                190,
+                18,
+                Text.literal("Поиск предмета")
+        );
 
-            upgradeInventory.setStack(1, new ItemStack(selected));
-            updateChanceProperty();
-            sendContentUpdates();
+        searchField.setMaxLength(40);
+        searchField.setChangedListener(value -> catalogPage = 0);
+        searchField.visible = false;
 
-            return true;
-        }
+        addDrawableChild(searchField);
 
-        return false;
+        minPriceField = new TextFieldWidget(
+                textRenderer,
+                x + 212,
+                y + 43,
+                72,
+                18,
+                Text.literal("От")
+        );
+
+        minPriceField.setMaxLength(10);
+        minPriceField.setChangedListener(value -> catalogPage = 0);
+        minPriceField.visible = false;
+
+        addDrawableChild(minPriceField);
+
+        maxPriceField = new TextFieldWidget(
+                textRenderer,
+                x + 292,
+                y + 43,
+                72,
+                18,
+                Text.literal("До")
+        );
+
+        maxPriceField.setMaxLength(10);
+        maxPriceField.setChangedListener(value -> catalogPage = 0);
+        maxPriceField.visible = false;
+
+        addDrawableChild(maxPriceField);
     }
 
-    private void performUpgrade(PlayerEntity player) {
-        if (player.getWorld().isClient) {
-            return;
-        }
+    private void setSelectorOpen(boolean open) {
+        selectorOpen = open;
 
-        ItemStack source = upgradeInventory.getStack(0);
-        ItemStack target = upgradeInventory.getStack(1);
+        searchField.visible = open;
+        minPriceField.visible = open;
+        maxPriceField.visible = open;
 
-        if (source.isEmpty() || target.isEmpty()) {
-            player.sendMessage(Text.literal("Сначала положи предмет и выбери цель."), true);
-            return;
-        }
+        upgradeButton.visible = !open;
 
-        if (!isAllowedItem(source) || !isAllowedItem(target)) {
-            player.sendMessage(Text.literal("Этот предмет нельзя использовать в апгрейде."), true);
-            return;
-        }
-
-        if (source.isOf(target.getItem())) {
-            player.sendMessage(Text.literal("Выбери другой предмет."), true);
-            return;
-        }
-
-        double chance = calculateChance(source, target);
-
-        if (chance <= 0.0) {
-            player.sendMessage(Text.literal("Не удалось рассчитать стоимость предметов."), true);
-            return;
-        }
-
-        boolean success = player.getRandom().nextDouble() * 100.0 < chance;
-
-        source.decrement(1);
-
-        if (source.isEmpty()) {
-            upgradeInventory.setStack(0, ItemStack.EMPTY);
-        }
-
-        if (success) {
-            ItemStack reward = target.copy();
-            reward.setCount(1);
-
-            if (!player.getInventory().insertStack(reward)) {
-                player.dropItem(reward, false);
-            }
-
-            player.sendMessage(Text.literal(String.format(
-                    java.util.Locale.ROOT,
-                    "§aУСПЕХ! Получен %s (шанс %.1f%%)",
-                    target.getName().getString(),
-                    chance
-            )), true);
+        if (open) {
+            catalogPage = 0;
+            searchField.setFocused(true);
         } else {
-            player.sendMessage(Text.literal(String.format(
-                    java.util.Locale.ROOT,
-                    "§cНЕУДАЧА! Предмет потерян (шанс %.1f%%)",
-                    chance
-            )), true);
+            searchField.setFocused(false);
+            minPriceField.setFocused(false);
+            maxPriceField.setFocused(false);
         }
-
-        properties.set(0, (int) Math.round(chance * 10.0));
-        properties.set(1, success ? 1 : 0);
-        properties.set(2, properties.get(2) + 1);
-
-        upgradeInventory.markDirty();
-        sendContentUpdates();
-    }
-
-    private void updateChanceProperty() {
-        properties.set(0, (int) Math.round(calculateChance(
-                upgradeInventory.getStack(0),
-                upgradeInventory.getStack(1)
-        ) * 10.0));
     }
 
     @Override
-    public ItemStack quickMove(PlayerEntity player, int index) {
-        if (index < 0 || index >= slots.size() || index == 1) {
-            return ItemStack.EMPTY;
+    protected void drawBackground(
+            DrawContext context,
+            float delta,
+            int mouseX,
+            int mouseY
+    ) {
+        int x = (width - backgroundWidth) / 2;
+        int y = (height - backgroundHeight) / 2;
+
+        if (selectorOpen) {
+            context.fill(
+                    x,
+                    y,
+                    x + backgroundWidth,
+                    y + backgroundHeight,
+                    BG
+            );
+
+            context.fill(
+                    x,
+                    y,
+                    x + backgroundWidth,
+                    y + 30,
+                    0xFF0B1018
+            );
+
+            return;
         }
 
-        Slot slot = slots.get(index);
+        context.fill(
+                x,
+                y,
+                x + backgroundWidth,
+                y + backgroundHeight,
+                BG
+        );
 
-        if (!slot.hasStack()) {
-            return ItemStack.EMPTY;
+        context.fill(
+                x,
+                y,
+                x + backgroundWidth,
+                y + 30,
+                0xFF0B1018
+        );
+
+        // Карточки исходного и целевого предметов
+        context.fill(x + 10, y + 39, x + 133, y + 119, PANEL);
+        context.fill(x + 327, y + 39, x + 450, y + 119, PANEL);
+
+        context.drawBorder(x + 10, y + 39, 123, 80, BORDER);
+        context.drawBorder(x + 327, y + 39, 123, 80, BORDER);
+
+        // Центральная панель рулетки
+        context.fill(x + 143, y + 39, x + 317, y + 119, PANEL_DARK);
+        context.drawBorder(x + 143, y + 39, 174, 80, BORDER);
+
+        context.fill(x + 143, y + 122, x + 317, y + 154, PANEL);
+        context.drawBorder(x + 143, y + 122, 174, 32, BORDER);
+
+        // Область инвентаря
+        context.fill(x + 72, y + 160, x + 388, y + 298, 0xFF141A24);
+        context.drawBorder(x + 72, y + 160, 316, 138, BORDER);
+
+        context.drawText(
+                textRenderer,
+                "SKINBRO STYLE  /  ULTIMATE UPGRADER",
+                x + 12,
+                y + 10,
+                WHITE,
+                false
+        );
+
+        context.fill(x + 427, y + 10, x + 438, y + 21, ACCENT);
+
+        context.drawText(
+                textRenderer,
+                "ТВОЙ ПРЕДМЕТ",
+                x + 17,
+                y + 45,
+                MUTED,
+                false
+        );
+
+        context.drawText(
+                textRenderer,
+                "ЦЕЛЬ АПГРЕЙДА",
+                x + 334,
+                y + 45,
+                MUTED,
+                false
+        );
+
+        ItemStack input = handler.getSlot(0).getStack();
+        ItemStack target = handler.getSlot(1).getStack();
+
+        context.drawText(
+                textRenderer,
+                input.isEmpty() ? "Положи предмет" : input.getName(),
+                x + 17,
+                y + 96,
+                input.isEmpty() ? MUTED : WHITE,
+                false
+        );
+
+        context.drawText(
+                textRenderer,
+                target.isEmpty() ? "Нажми, чтобы выбрать" : target.getName(),
+                x + 334,
+                y + 96,
+                target.isEmpty() ? ACCENT : WHITE,
+                false
+        );
+
+        context.drawText(
+                textRenderer,
+                "РУЛЕТКА",
+                x + 150,
+                y + 45,
+                MUTED,
+                false
+        );
+
+        drawWheel(context, x + 230, y + 83);
+
+        double chance = UpgradeScreenHandler.calculateChance(input, target);
+
+        String chanceText = chance <= 0.0
+                ? "—"
+                : String.format(Locale.ROOT, "%.1f%%", chance);
+
+        context.drawCenteredTextWithShadow(
+                textRenderer,
+                Text.literal(chanceText),
+                x + 230,
+                y + 126,
+                chance >= 50.0 ? ACCENT : RED
+        );
+
+        context.drawCenteredTextWithShadow(
+                textRenderer,
+                Text.literal("ШАНС УСПЕХА"),
+                x + 230,
+                y + 141,
+                MUTED
+        );
+
+        if (!input.isEmpty()) {
+            drawCoinValue(
+                    context,
+                    x + 17,
+                    y + 107,
+                    UpgradeScreenHandler.getItemValue(input)
+            );
         }
 
-        ItemStack stack = slot.getStack();
-        ItemStack original = stack.copy();
+        if (!target.isEmpty()) {
+            drawCoinValue(
+                    context,
+                    x + 334,
+                    y + 107,
+                    UpgradeScreenHandler.getItemValue(target)
+            );
+        }
 
-        if (index == 0) {
-            if (!insertItem(stack, 2, slots.size(), true)) {
-                return ItemStack.EMPTY;
+        context.drawText(
+                textRenderer,
+                "ИНВЕНТАРЬ",
+                x + 79,
+                y + 150,
+                WHITE,
+                false
+        );
+
+        if (animating && System.currentTimeMillis() - animationStart >= 1800L) {
+            animating = false;
+        }
+
+        if (!animating && observedRollId > 0) {
+            context.drawCenteredTextWithShadow(
+                    textRenderer,
+                    Text.literal(animationSuccess ? "УСПЕШНО!" : "НЕУДАЧА"),
+                    x + 230,
+                    y + 160,
+                    animationSuccess ? ACCENT : RED
+            );
+        }
+    }
+
+    private void drawCoinValue(DrawContext context, int x, int y, int value) {
+        context.fill(x, y, x + 9, y + 9, ACCENT);
+
+        context.drawText(
+                textRenderer,
+                "U",
+                x + 2,
+                y + 1,
+                0xFF18210D,
+                false
+        );
+
+        context.drawText(
+                textRenderer,
+                value + " UC",
+                x + 13,
+                y,
+                ACCENT,
+                false
+        );
+    }
+
+    private void drawWheel(DrawContext context, int cx, int cy) {
+        int radius = 30;
+
+        double chance = UpgradeScreenHandler.calculateChance(
+                handler.getSlot(0).getStack(),
+                handler.getSlot(1).getStack()
+        );
+
+        int winningSegments = (int) Math.round(
+                MathHelper.clamp(chance, 0.1, 90.0) / 100.0 * 72.0
+        );
+
+        long elapsed = System.currentTimeMillis() - animationStart;
+
+        double progress = animating
+                ? MathHelper.clamp(elapsed / 1800.0, 0.0, 1.0)
+                : 1.0;
+
+        double endAngle = animationSuccess
+                ? -Math.PI / 2.0
+                    + (winningSegments / 72.0 * Math.PI * 2.0) / 2.0
+                : -Math.PI / 2.0 + Math.PI;
+
+        double angle = animating
+                ? -Math.PI / 2.0
+                    + Math.PI * 2.0 * 6.0 * (1.0 - progress)
+                    + endAngle * progress
+                : endAngle;
+
+        context.fill(
+                cx - radius - 5,
+                cy - radius - 5,
+                cx + radius + 5,
+                cy + radius + 5,
+                0xFF3A4655
+        );
+
+        context.fill(
+                cx - radius - 2,
+                cy - radius - 2,
+                cx + radius + 2,
+                cy + radius + 2,
+                0xFF0B1018
+        );
+
+        for (int i = 0; i < 72; i++) {
+            double a = -Math.PI / 2.0 + i * (Math.PI * 2.0 / 72.0);
+
+            int px = cx + (int) Math.round(Math.cos(a) * radius);
+            int py = cy + (int) Math.round(Math.sin(a) * radius);
+
+            int color = i < winningSegments ? ACCENT : 0xFF465363;
+
+            context.fill(
+                    px - 2,
+                    py - 2,
+                    px + 2,
+                    py + 2,
+                    color
+            );
+        }
+
+        int pointerX = cx + (int) Math.round(Math.cos(angle) * (radius + 8));
+        int pointerY = cy + (int) Math.round(Math.sin(angle) * (radius + 8));
+
+        context.fill(
+                pointerX - 3,
+                pointerY - 3,
+                pointerX + 3,
+                pointerY + 3,
+                WHITE
+        );
+
+        context.fill(cx - 7, cy - 7, cx + 7, cy + 7, ACCENT_DARK);
+        context.drawBorder(cx - 7, cy - 7, 14, 14, ACCENT);
+    }
+
+    private List<Item> getFilteredCatalog() {
+        String query = searchField.getText().trim().toLowerCase(Locale.ROOT);
+
+        int min = parsePrice(minPriceField.getText(), 0);
+        int max = parsePrice(maxPriceField.getText(), Integer.MAX_VALUE);
+
+        List<Item> filtered = new ArrayList<>();
+
+        for (Item item : UpgradeScreenHandler.getCatalog()) {
+            ItemStack stack = new ItemStack(item);
+
+            int price = UpgradeScreenHandler.getItemValue(stack);
+            String name = stack.getName().getString().toLowerCase(Locale.ROOT);
+
+            if (!query.isEmpty() && !name.contains(query)) {
+                continue;
             }
+
+            if (price < min || price > max) {
+                continue;
+            }
+
+            filtered.add(item);
+        }
+
+        return filtered;
+    }
+
+    private int parsePrice(String value, int fallback) {
+        if (value == null || value.isBlank()) {
+            return fallback;
+        }
+
+        try {
+            return Math.max(0, Integer.parseInt(value.trim()));
+        } catch (NumberFormatException ignored) {
+            return fallback;
+        }
+    }
+
+    private void drawSelectorOverlay(
+            DrawContext context,
+            int mouseX,
+            int mouseY,
+            float delta
+    ) {
+        int x = (width - backgroundWidth) / 2;
+        int y = (height - backgroundHeight) / 2;
+
+        // Закрываем обычный экран и показываем каталог на всю область интерфейса.
+        context.fill(
+                x,
+                y,
+                x + backgroundWidth,
+                y + backgroundHeight,
+                BG
+        );
+
+        context.fill(
+                x,
+                y,
+                x + backgroundWidth,
+                y + 30,
+                0xFF0B1018
+        );
+
+        context.drawText(
+                textRenderer,
+                "ВЫБОР ПРЕДМЕТА",
+                x + 12,
+                y + 10,
+                WHITE,
+                false
+        );
+
+        context.drawText(
+                textRenderer,
+                "Найди предмет и выбери его для апгрейда",
+                x + 155,
+                y + 10,
+                MUTED,
+                false
+        );
+
+        context.drawText(
+                textRenderer,
+                "ПОИСК ПО НАЗВАНИЮ",
+                x + 14,
+                y + 32,
+                MUTED,
+                false
+        );
+
+        context.drawText(
+                textRenderer,
+                "ОТ UC",
+                x + 212,
+                y + 32,
+                MUTED,
+                false
+        );
+
+        context.drawText(
+                textRenderer,
+                "ДО UC",
+                x + 292,
+                y + 32,
+                MUTED,
+                false
+        );
+
+        // Рисуем поля поверх каталога.
+        searchField.render(context, mouseX, mouseY, delta);
+        minPriceField.render(context, mouseX, mouseY, delta);
+        maxPriceField.render(context, mouseX, mouseY, delta);
+
+        List<Item> catalog = getFilteredCatalog();
+
+        int maxPage = Math.max(
+                0,
+                (catalog.size() - 1) / ITEMS_PER_PAGE
+        );
+
+        catalogPage = MathHelper.clamp(catalogPage, 0, maxPage);
+
+        int start = catalogPage * ITEMS_PER_PAGE;
+
+        for (int index = 0; index < ITEMS_PER_PAGE; index++) {
+            int itemIndex = start + index;
+
+            int col = index % 5;
+            int row = index / 5;
+
+            int cellX = x + 12 + col * 88;
+            int cellY = y + 72 + row * 43;
+
+            context.fill(
+                    cellX,
+                    cellY,
+                    cellX + 84,
+                    cellY + 39,
+                    PANEL
+            );
+
+            context.drawBorder(
+                    cellX,
+                    cellY,
+                    84,
+                    39,
+                    BORDER
+            );
+
+            if (itemIndex < catalog.size()) {
+                Item item = catalog.get(itemIndex);
+                ItemStack stack = new ItemStack(item);
+
+                context.drawItem(stack, cellX + 4, cellY + 10);
+
+                String name = textRenderer.trimToWidth(
+                        stack.getName().getString(),
+                        55
+                );
+
+                context.drawText(
+                        textRenderer,
+                        name,
+                        cellX + 25,
+                        cellY + 8,
+                        WHITE,
+                        false
+                );
+
+                context.drawText(
+                        textRenderer,
+                        UpgradeScreenHandler.getItemValue(stack) + " UC",
+                        cellX + 25,
+                        cellY + 23,
+                        ACCENT,
+                        false
+                );
+            }
+        }
+
+        // Кнопки страниц
+        context.fill(x + 12, y + 249, x + 42, y + 269, PANEL);
+        context.drawBorder(x + 12, y + 249, 30, 20, BORDER);
+
+        context.drawCenteredTextWithShadow(
+                textRenderer,
+                Text.literal("◀"),
+                x + 27,
+                y + 255,
+                WHITE
+        );
+
+        context.fill(x + 418, y + 249, x + 448, y + 269, PANEL);
+        context.drawBorder(x + 418, y + 249, 30, 20, BORDER);
+
+        context.drawCenteredTextWithShadow(
+                textRenderer,
+                Text.literal("▶"),
+                x + 433,
+                y + 255,
+                WHITE
+        );
+
+        context.drawCenteredTextWithShadow(
+                textRenderer,
+                Text.literal(
+                        (catalogPage + 1) + " / " + (maxPage + 1)
+                                + "     Предметов: " + catalog.size()
+                ),
+                x + 230,
+                y + 255,
+                MUTED
+        );
+
+        context.drawText(
+                textRenderer,
+                "Нажми на карточку, чтобы выбрать предмет",
+                x + 12,
+                y + 281,
+                MUTED,
+                false
+        );
+
+        int localX = mouseX - x;
+        int localY = mouseY - y;
+
+        if (localY >= 72 && localY < 244 && localX >= 12 && localX < 452) {
+            int col = (localX - 12) / 88;
+            int row = (localY - 72) / 43;
+
+            int index = catalogPage * ITEMS_PER_PAGE + row * 5 + col;
+
+            if (col >= 0 && col < 5
+                    && row >= 0 && row < 4
+                    && index < catalog.size()) {
+
+                ItemStack hovered = new ItemStack(catalog.get(index));
+
+                context.drawTooltip(
+                        textRenderer,
+                        hovered.getName(),
+                        mouseX,
+                        mouseY
+                );
+            }
+        }
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button == 0) {
+            int x = (width - backgroundWidth) / 2;
+            int y = (height - backgroundHeight) / 2;
+
+            int localX = (int) mouseX - x;
+            int localY = (int) mouseY - y;
+
+            if (selectorOpen) {
+                // Предыдущая страница
+                if (localY >= 249 && localY < 269
+                        && localX >= 12 && localX < 42) {
+
+                    catalogPage = Math.max(0, catalogPage - 1);
+                    return true;
+                }
+
+                // Следующая страница
+                if (localY >= 249 && localY < 269
+                        && localX >= 418 && localX < 448) {
+
+                    int maxPage = Math.max(
+                            0,
+                            (getFilteredCatalog().size() - 1) / ITEMS_PER_PAGE
+                    );
+
+                    catalogPage = Math.min(maxPage, catalogPage + 1);
+                    return true;
+                }
+
+                // Выбор предмета
+                if (localY >= 72 && localY < 244
+                        && localX >= 12 && localX < 452) {
+
+                    int col = (localX - 12) / 88;
+                    int row = (localY - 72) / 43;
+
+                    if (col >= 0 && col < 5 && row >= 0 && row < 4) {
+                        int index = catalogPage * ITEMS_PER_PAGE + row * 5 + col;
+
+                        List<Item> catalog = getFilteredCatalog();
+
+                        if (index < catalog.size()
+                                && client != null
+                                && client.interactionManager != null) {
+
+                            int rawId = net.minecraft.registry.Registries.ITEM
+                                    .getRawId(catalog.get(index));
+
+                            client.interactionManager.clickButton(
+                                    handler.syncId,
+                                    1000 + rawId
+                            );
+
+                            setSelectorOpen(false);
+                        }
+
+                        return true;
+                    }
+                }
+
+                return super.mouseClicked(mouseX, mouseY, button);
+            }
+
+            // Нажатие на слот цели открывает каталог.
+            if (localX >= 367 && localX < 385
+                    && localY >= 67 && localY < 85) {
+
+                setSelectorOpen(true);
+                return true;
+            }
+        }
+
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
+    public void render(
+            DrawContext context,
+            int mouseX,
+            int mouseY,
+            float delta
+    ) {
+        int currentRollId = handler.getRollId();
+
+        if (currentRollId != observedRollId) {
+            observedRollId = currentRollId;
+
+            animationSuccess = handler.getRollSuccess() == 1;
+            animationStart = System.currentTimeMillis();
+            animating = true;
+        }
+
+        renderBackground(context);
+
+        super.render(context, mouseX, mouseY, delta);
+
+        if (selectorOpen) {
+            drawSelectorOverlay(context, mouseX, mouseY, delta);
         } else {
-            if (!isAllowedItem(stack) || !insertItem(stack, 0, 1, false)) {
-                return ItemStack.EMPTY;
-            }
-        }
-
-        if (stack.isEmpty()) {
-            slot.setStack(ItemStack.EMPTY);
-        } else {
-            slot.markDirty();
-        }
-
-        if (stack.getCount() == original.getCount()) {
-            return ItemStack.EMPTY;
-        }
-
-        slot.onTakeItem(player, stack);
-        updateChanceProperty();
-
-        return original;
-    }
-
-    @Override
-    public boolean canUse(PlayerEntity player) {
-        return true;
-    }
-
-    @Override
-    public void onClosed(PlayerEntity player) {
-        super.onClosed(player);
-
-        if (!player.getWorld().isClient) {
-            ItemStack input = upgradeInventory.removeStack(0);
-
-            if (!input.isEmpty()) {
-                player.getInventory().offerOrDrop(input);
-            }
-
-            upgradeInventory.removeStack(1);
+            drawMouseoverTooltip(context, mouseX, mouseY);
         }
     }
 }
