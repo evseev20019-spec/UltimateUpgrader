@@ -10,6 +10,7 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.registry.Registries;
 import net.minecraft.text.Text;
+import net.minecraft.util.Util;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -28,7 +29,11 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
     private static final int SCREEN_WIDTH = 460;
     private static final int SCREEN_HEIGHT = 330;
 
+    private static final long SPIN_DURATION_MS = 6000L;
+    private static final float SPIN_ROTATIONS = 4.0f;
+
     private boolean selectorOpen = false;
+    private boolean spinning = false;
 
     private TextFieldWidget searchField;
     private TextFieldWidget minPriceField;
@@ -42,8 +47,10 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
     private int catalogPage = 0;
     private int lastRollId = 0;
 
-    private float wheelRotation = 0;
-    private float animationTime = 0;
+    private float wheelRotation = 0.0f;
+    private float wheelStartRotation = 0.0f;
+
+    private long animationStartTime = 0L;
 
     private final List<Integer> filteredItems = new ArrayList<>();
 
@@ -87,7 +94,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                 }
         ).dimensions(
                 x + 170,
-                y + 285,
+                y + 255,
                 120,
                 25
         ).build();
@@ -193,7 +200,9 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         if (nextButton != null) nextButton.visible = visible;
         if (closeButton != null) closeButton.visible = visible;
 
-        if (upgradeButton != null) upgradeButton.visible = !visible;
+        if (upgradeButton != null) {
+            upgradeButton.visible = !visible;
+        }
     }
 
     private void openSelector() {
@@ -273,41 +282,49 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         }
     }
 
-    private void updateAnimation(float delta) {
+    /*
+     * Запускаем рулетку при изменении rollId.
+     * Используем реальное время, а не render delta,
+     * чтобы скорость не зависела от FPS.
+     */
+    private void updateAnimation() {
         int currentRollId = handler.getRollId();
 
         if (currentRollId != lastRollId) {
             lastRollId = currentRollId;
-            animationTime = 3.5f;
+
+            wheelStartRotation = wheelRotation;
+            animationStartTime = Util.getMeasuringTimeMs();
+            spinning = true;
         }
 
-        if (animationTime > 0) {
-            animationTime -= delta;
-            wheelRotation += delta * 1000.0f;
-
-            if (wheelRotation >= 360.0f) {
-                wheelRotation %= 360.0f;
-            }
+        if (!spinning) {
+            return;
         }
-    }
 
-    @Override
-    protected void drawBackground(
-            DrawContext context,
-            float delta,
-            int mouseX,
-            int mouseY
-    ) {
-        context.fill(
-                x,
-                y,
-                x + backgroundWidth,
-                y + backgroundHeight,
-                BACKGROUND
+        long elapsed = Util.getMeasuringTimeMs() - animationStartTime;
+
+        float progress = Math.min(
+                1.0f,
+                Math.max(0.0f, elapsed / (float) SPIN_DURATION_MS)
         );
 
-        if (!selectorOpen) {
-            drawMainBackground(context);
+        /*
+         * Ease-out cubic:
+         * быстрое начало и плавное торможение
+         * до полной остановки.
+         */
+        float easedProgress = 1.0f -
+                (float) Math.pow(1.0f - progress, 3.0);
+
+        float totalRotation = 360.0f * SPIN_ROTATIONS;
+
+        wheelRotation = wheelStartRotation +
+                totalRotation * easedProgress;
+
+        if (progress >= 1.0f) {
+            spinning = false;
+            wheelRotation = wheelStartRotation + totalRotation;
         }
     }
 
@@ -360,20 +377,46 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         context.fill(left + 29, top, left + 30, top + 30, 0xFF414957);
     }
 
+    /*
+     * Рулетка с неподвижным указателем сверху
+     * и вращающимися секторами.
+     */
     private void drawWheel(DrawContext context) {
         int centerX = x + 230;
         int centerY = y + 82;
+
         int radius = 42;
 
         for (int i = 0; i < 72; i++) {
-            double angle = Math.toRadians(i * 5 + wheelRotation);
+            double angle = Math.toRadians(
+                    i * 5.0 + wheelRotation
+            );
 
-            int px = centerX + (int) (Math.cos(angle) * radius);
-            int py = centerY + (int) (Math.sin(angle) * radius);
+            int px = centerX + (int) (
+                    Math.cos(angle) * radius
+            );
 
-            int color = i % 6 == 0 ? ACCENT : 0xFF454D5A;
+            int py = centerY + (int) (
+                    Math.sin(angle) * radius
+            );
 
-            context.fill(px - 2, py - 2, px + 2, py + 2, color);
+            int color;
+
+            if (i % 6 == 0) {
+                color = ACCENT;
+            } else if (i % 3 == 0) {
+                color = 0xFF687180;
+            } else {
+                color = 0xFF454D5A;
+            }
+
+            context.fill(
+                    px - 2,
+                    py - 2,
+                    px + 2,
+                    py + 2,
+                    color
+            );
         }
 
         context.fill(
@@ -400,11 +443,20 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                 ACCENT
         );
 
+        // Неподвижный указатель
         context.fill(
-                centerX - 3,
-                centerY - 49,
-                centerX + 3,
+                centerX - 4,
+                centerY - 50,
+                centerX + 4,
                 centerY - 40,
+                RED
+        );
+
+        context.fill(
+                centerX - 2,
+                centerY - 40,
+                centerX + 2,
+                centerY - 36,
                 RED
         );
     }
@@ -520,9 +572,31 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
     }
 
     private String shorten(String value, int maxLength) {
-        if (value.length() <= maxLength) return value;
+        if (value.length() <= maxLength) {
+            return value;
+        }
 
         return value.substring(0, maxLength - 2) + "..";
+    }
+
+    @Override
+    protected void drawBackground(
+            DrawContext context,
+            float delta,
+            int mouseX,
+            int mouseY
+    ) {
+        context.fill(
+                x,
+                y,
+                x + backgroundWidth,
+                y + backgroundHeight,
+                BACKGROUND
+        );
+
+        if (!selectorOpen) {
+            drawMainBackground(context);
+        }
     }
 
     @Override
@@ -614,7 +688,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                 false
         );
 
-        if (handler.getRollId() > 0 && animationTime <= 0) {
+        if (handler.getRollId() > 0 && !spinning) {
             if (handler.getRollSuccess() == 1) {
                 context.drawText(
                         textRenderer,
@@ -718,7 +792,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
             int mouseY,
             float delta
     ) {
-        updateAnimation(delta);
+        updateAnimation();
 
         if (selectorOpen) {
             updateCatalog();
@@ -729,15 +803,8 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         super.render(context, mouseX, mouseY, delta);
 
         if (selectorOpen) {
-            /*
-             * Сначала перекрываем всё окно, включая реальные
-             * игровые слоты и их предметы.
-             */
             drawSelectorOverlay(context);
 
-            /*
-             * Затем рисуем элементы каталога поверх затемнения.
-             */
             searchField.render(context, mouseX, mouseY, delta);
             minPriceField.render(context, mouseX, mouseY, delta);
             maxPriceField.render(context, mouseX, mouseY, delta);
