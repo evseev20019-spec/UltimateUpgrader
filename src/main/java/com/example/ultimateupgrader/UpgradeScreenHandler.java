@@ -81,7 +81,6 @@ public class UpgradeScreenHandler extends ScreenHandler {
         }
 
         String itemId = TIERS[tier] + "_" + TYPES[category];
-
         Identifier identifier = new Identifier("minecraft", itemId);
 
         if (!Registries.ITEM.containsId(identifier)) {
@@ -103,42 +102,38 @@ public class UpgradeScreenHandler extends ScreenHandler {
 
     @Override
     public boolean onButtonClick(PlayerEntity player, int id) {
-        if (id == 0) {
-            setMultiplier(2);
-            return true;
-        }
+        switch (id) {
+            case 0:
+                setMultiplier(2);
+                return true;
 
-        if (id == 1) {
-            setMultiplier(4);
-            return true;
-        }
+            case 1:
+                setMultiplier(4);
+                return true;
 
-        if (id == 2) {
-            setMultiplier(8);
-            return true;
-        }
+            case 2:
+                setMultiplier(8);
+                return true;
 
-        if (id == 3) {
-            setChance(30);
-            return true;
-        }
+            case 3:
+                setChance(30);
+                return true;
 
-        if (id == 4) {
-            setChance(50);
-            return true;
-        }
+            case 4:
+                setChance(50);
+                return true;
 
-        if (id == 5) {
-            setChance(70);
-            return true;
-        }
+            case 5:
+                setChance(70);
+                return true;
 
-        if (id == 6) {
-            performUpgrade(player);
-            return true;
-        }
+            case 6:
+                performUpgrade(player);
+                return true;
 
-        return false;
+            default:
+                return false;
+        }
     }
 
     private void performUpgrade(PlayerEntity player) {
@@ -186,6 +181,52 @@ public class UpgradeScreenHandler extends ScreenHandler {
         }
 
         upgradeInventory.markDirty();
+    }
+
+    @Override
+    public ItemStack quickMove(PlayerEntity player, int slotIndex) {
+        ItemStack newStack = ItemStack.EMPTY;
+
+        if (slotIndex < 0 || slotIndex >= this.slots.size()) {
+            return ItemStack.EMPTY;
+        }
+
+        Slot slot = this.slots.get(slotIndex);
+
+        if (slot == null || !slot.hasStack()) {
+            return ItemStack.EMPTY;
+        }
+
+        ItemStack originalStack = slot.getStack();
+        newStack = originalStack.copy();
+
+        if (slotIndex < 2) {
+            if (!this.insertItem(
+                    originalStack,
+                    2,
+                    this.slots.size(),
+                    true
+            )) {
+                return ItemStack.EMPTY;
+            }
+        } else {
+            if (!this.insertItem(
+                    originalStack,
+                    0,
+                    1,
+                    false
+            )) {
+                return ItemStack.EMPTY;
+            }
+        }
+
+        if (originalStack.isEmpty()) {
+            slot.setStack(ItemStack.EMPTY);
+        } else {
+            slot.markDirty();
+        }
+
+        return newStack;
     }
 
     @Override
