@@ -1,3 +1,4 @@
+
 package com.example.ultimateupgrader;
 
 import net.minecraft.client.gui.DrawContext;
@@ -354,8 +355,9 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         context.fill(x + 300, y + 15, x + 445, y + 18, ACCENT);
         context.fill(x + 170, y + 15, x + 290, y + 18, ACCENT);
 
-        drawSlotFrame(context, x + 65, y + 48);
-        drawSlotFrame(context, x + 350, y + 48);
+        // Координаты совпадают со слотами из UpgradeScreenHandler.
+        drawSlotFrame(context, x + 42, y + 67);
+        drawSlotFrame(context, x + 367, y + 67);
 
         drawWheel(context);
 
@@ -386,27 +388,28 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
             int left,
             int top
     ) {
+        // Реальный размер слота Minecraft — 18x18.
         context.fill(
                 left,
                 top,
-                left + 30,
-                top + 30,
+                left + 18,
+                top + 18,
                 0xFF101318
         );
 
         context.fill(
                 left,
                 top,
-                left + 30,
+                left + 18,
                 top + 1,
                 0xFF414957
         );
 
         context.fill(
                 left,
-                top + 29,
-                left + 30,
-                top + 30,
+                top + 17,
+                left + 18,
+                top + 18,
                 0xFF414957
         );
 
@@ -414,15 +417,15 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                 left,
                 top,
                 left + 1,
-                top + 30,
+                top + 18,
                 0xFF414957
         );
 
         context.fill(
-                left + 29,
+                left + 17,
                 top,
-                left + 30,
-                top + 30,
+                left + 18,
+                top + 18,
                 0xFF414957
         );
     }
@@ -489,6 +492,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                 ACCENT
         );
 
+        // Неподвижный указатель.
         context.fill(
                 centerX - 4,
                 centerY - 50,
@@ -812,8 +816,6 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                 }
             }
 
-            // В каталоге обрабатываем только его поля и кнопки.
-            // До игровых слотов обработка клика не доходит.
             if (searchField.mouseClicked(mouseX, mouseY, button)) {
                 return true;
             }
@@ -838,15 +840,17 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                 return true;
             }
 
+            // Не передаём клики игровым слотам во время каталога.
             return true;
         }
 
         if (button == 0) {
-            int slotX = x + 350;
-            int slotY = y + 48;
+            // Координаты целевого слота из UpgradeScreenHandler.
+            int slotX = x + 367;
+            int slotY = y + 67;
 
-            if (mouseX >= slotX && mouseX <= slotX + 30
-                    && mouseY >= slotY && mouseY <= slotY + 30) {
+            if (mouseX >= slotX && mouseX <= slotX + 18
+                    && mouseY >= slotY && mouseY <= slotY + 18) {
                 openSelector();
                 return true;
             }
@@ -859,19 +863,23 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
     public boolean mouseScrolled(
             double mouseX,
             double mouseY,
-            double horizontalAmount,
-            double verticalAmount
+            double amount
     ) {
         if (selectorOpen) {
+            if (amount < 0) {
+                catalogPage = Math.min(
+                        catalogPage + 1,
+                        Math.max(0, (filteredItems.size() - 1) / 20)
+                );
+            } else if (amount > 0) {
+                catalogPage = Math.max(0, catalogPage - 1);
+            }
+
+            updateCatalog();
             return true;
         }
 
-        return super.mouseScrolled(
-                mouseX,
-                mouseY,
-                horizontalAmount,
-                verticalAmount
-        );
+        return super.mouseScrolled(mouseX, mouseY, amount);
     }
 
     @Override
@@ -900,8 +908,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         if (selectorOpen) {
             updateCatalog();
 
-            // ВАЖНО: не вызываем super.render().
-            // Он отрисовывает игровые слоты и инвентарь.
+            // Каталог рисуется отдельно, без игровых слотов и инвентаря.
             renderBackground(context);
             drawSelectorOverlay(context);
 
