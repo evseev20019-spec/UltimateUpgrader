@@ -1,3 +1,4 @@
+
 package com.example.ultimateupgrader;
 
 import net.minecraft.entity.player.PlayerEntity;
@@ -28,10 +29,9 @@ public class UpgradeScreenHandler extends ScreenHandler {
 
     public UpgradeScreenHandler(int syncId, PlayerInventory playerInventory) {
         super(UltimateUpgrader.UPGRADE_SCREEN_HANDLER, syncId);
-
         upgradeInventory = new SimpleInventory(2);
 
-        // Исходный предмет — точно под левой рамкой.
+        // Исходный предмет — координаты совпадают с рамкой интерфейса.
         addSlot(new Slot(upgradeInventory, 0, 65, 48) {
             @Override
             public boolean canInsert(ItemStack stack) {
@@ -39,7 +39,7 @@ public class UpgradeScreenHandler extends ScreenHandler {
             }
         });
 
-        // Целевой предмет — точно под правой рамкой.
+        // Целевой предмет выбирается только через каталог.
         addSlot(new Slot(upgradeInventory, 1, 350, 48) {
             @Override
             public boolean canInsert(ItemStack stack) {
@@ -52,14 +52,17 @@ public class UpgradeScreenHandler extends ScreenHandler {
             }
         });
 
-        // Основной инвентарь игрока.
+        // Инвентарь игрока — центрирован в нижней панели.
+        int inventoryStartX = 149;
+        int inventoryStartY = 205;
+
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
                 addSlot(new Slot(
                         playerInventory,
                         col + row * 9 + 9,
-                        79 + col * 18,
-                        168 + row * 18
+                        inventoryStartX + col * 18,
+                        inventoryStartY + row * 18
                 ));
             }
         }
@@ -69,8 +72,8 @@ public class UpgradeScreenHandler extends ScreenHandler {
             addSlot(new Slot(
                     playerInventory,
                     col,
-                    79 + col * 18,
-                    226
+                    inventoryStartX + col * 18,
+                    277
             ));
         }
 
@@ -188,10 +191,7 @@ public class UpgradeScreenHandler extends ScreenHandler {
             double durability = (double) (stack.getMaxDamage() - stack.getDamage())
                     / Math.max(1, stack.getMaxDamage());
 
-            value = Math.max(
-                    1,
-                    (int) Math.ceil(value * Math.max(0.05, durability))
-            );
+            value = Math.max(1, (int) Math.ceil(value * Math.max(0.05, durability)));
         }
 
         return Math.max(1, value);
@@ -323,36 +323,24 @@ public class UpgradeScreenHandler extends ScreenHandler {
         ItemStack target = upgradeInventory.getStack(1);
 
         if (source.isEmpty() || target.isEmpty()) {
-            player.sendMessage(
-                    Text.literal("Сначала положи предмет и выбери цель."),
-                    true
-            );
+            player.sendMessage(Text.literal("Сначала положи предмет и выбери цель."), true);
             return;
         }
 
         if (!isAllowedItem(source) || !isAllowedItem(target)) {
-            player.sendMessage(
-                    Text.literal("Этот предмет нельзя использовать в апгрейде."),
-                    true
-            );
+            player.sendMessage(Text.literal("Этот предмет нельзя использовать в апгрейде."), true);
             return;
         }
 
         if (source.isOf(target.getItem())) {
-            player.sendMessage(
-                    Text.literal("Выбери другой предмет."),
-                    true
-            );
+            player.sendMessage(Text.literal("Выбери другой предмет."), true);
             return;
         }
 
         double chance = calculateChance(source, target);
 
         if (chance <= 0.0) {
-            player.sendMessage(
-                    Text.literal("Не удалось рассчитать стоимость предметов."),
-                    true
-            );
+            player.sendMessage(Text.literal("Не удалось рассчитать стоимость предметов."), true);
             return;
         }
 
