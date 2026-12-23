@@ -112,10 +112,10 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                     }
                 }
         ).dimensions(
-                x + 155,
-                y + 258,
-                150,
-                24
+                x + 319,
+                y + 124,
+                100,
+                20
         ).build();
 
         addDrawableChild(upgradeButton);
@@ -124,13 +124,11 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
     private void createMultiplierButtons() {
         double[] multipliers = UpgradeScreenHandler.getMultipliers();
 
-        int[][] positions = {
-                {315, 168},
-                {363, 168},
-                {315, 194},
-                {363, 194},
-                {339, 220}
-        };
+        int startX = 60;
+        int buttonY = 124;
+        int buttonWidth = 38;
+        int buttonHeight = 20;
+        int buttonGap = 3;
 
         multiplierButtons.clear();
 
@@ -140,6 +138,8 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
             String label = i < MULTIPLIER_LABELS.length
                     ? MULTIPLIER_LABELS[i]
                     : String.format(Locale.ROOT, "%.1fx", multipliers[i]);
+
+            int buttonX = startX + i * (buttonWidth + buttonGap);
 
             ButtonWidget button = ButtonWidget.builder(
                     Text.literal(label),
@@ -154,10 +154,10 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                         }
                     }
             ).dimensions(
-                    x + positions[i][0],
-                    y + positions[i][1],
-                    44,
-                    22
+                    x + buttonX,
+                    y + buttonY,
+                    buttonWidth,
+                    buttonHeight
             ).build();
 
             multiplierButtons.add(button);
@@ -1065,15 +1065,6 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                 "ИНВЕНТАРЬ",
                 149,
                 145,
-                MUTED,
-                false
-        );
-
-        context.drawText(
-                textRenderer,
-                "МНОЖИТЕЛЬ",
-                315,
-                155,
                 MUTED,
                 false
         );
