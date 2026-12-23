@@ -100,10 +100,6 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         lastRollId = handler.getRollId();
     }
 
-    // --------------------------------------------------
-    // КНОПКА АПГРЕЙДА
-    // --------------------------------------------------
-
     private void createUpgradeButton() {
         upgradeButton = ButtonWidget.builder(
                 Text.literal("АПГРЕЙД"),
@@ -125,15 +121,9 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         addDrawableChild(upgradeButton);
     }
 
-    // --------------------------------------------------
-    // МНОЖИТЕЛИ
-    // --------------------------------------------------
-
     private void createMultiplierButtons() {
         double[] multipliers = UpgradeScreenHandler.getMultipliers();
 
-        // Две колонки: блок множителей занимает примерно треть
-        // нижней панели, а инвентарь — оставшиеся две трети.
         int[][] positions = {
                 {315, 168},
                 {363, 168},
@@ -174,10 +164,6 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
             addDrawableChild(button);
         }
     }
-
-    // --------------------------------------------------
-    // КАТАЛОГ
-    // --------------------------------------------------
 
     private void createCatalogWidgets() {
         searchField = new TextFieldWidget(
@@ -410,10 +396,6 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         }
     }
 
-    // --------------------------------------------------
-    // АНИМАЦИЯ КОЛЕСА
-    // --------------------------------------------------
-
     private static float normalizeAngle(float angle) {
         angle %= 360.0f;
 
@@ -510,14 +492,11 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         }
     }
 
-    // --------------------------------------------------
-    // КОЛЕСО ШАНСА
-    // --------------------------------------------------
-
+    // Уменьшенное колесо шанса.
     private void drawChanceWheel(DrawContext context) {
         int centerX = x + 214;
-        int centerY = y + 77;
-        int radius = 38;
+        int centerY = y + 76;
+        int radius = 25;
 
         float chance = Math.max(
                 0.0f,
@@ -558,32 +537,32 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         }
 
         context.fill(
-                centerX - 25,
-                centerY - 25,
-                centerX + 25,
-                centerY + 25,
+                centerX - 18,
+                centerY - 18,
+                centerX + 18,
+                centerY + 18,
                 0xFF15191F
         );
 
         context.fill(
-                centerX - 20,
-                centerY - 20,
-                centerX + 20,
-                centerY + 20,
+                centerX - 14,
+                centerY - 14,
+                centerX + 14,
+                centerY + 14,
                 PANEL_LIGHT
         );
 
         context.fill(
-                centerX - 3,
-                centerY - 3,
-                centerX + 3,
-                centerY + 3,
+                centerX - 2,
+                centerY - 2,
+                centerX + 2,
+                centerY + 2,
                 ACCENT
         );
 
         double radians = Math.toRadians(pointerAngle);
 
-        for (int distance = radius + 9; distance >= radius - 8; distance -= 2) {
+        for (int distance = radius + 6; distance >= radius - 5; distance -= 2) {
             int px = centerX + (int) (Math.cos(radians) * distance);
             int py = centerY + (int) (Math.sin(radians) * distance);
 
@@ -596,14 +575,14 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
             );
         }
 
-        int tipX = centerX + (int) (Math.cos(radians) * (radius + 9));
-        int tipY = centerY + (int) (Math.sin(radians) * (radius + 9));
+        int tipX = centerX + (int) (Math.cos(radians) * (radius + 6));
+        int tipY = centerY + (int) (Math.sin(radians) * (radius + 6));
 
         context.fill(
-                tipX - 4,
-                tipY - 4,
-                tipX + 4,
-                tipY + 4,
+                tipX - 3,
+                tipY - 3,
+                tipX + 3,
+                tipY + 3,
                 RED
         );
 
@@ -617,7 +596,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                 textRenderer,
                 percent,
                 centerX - textRenderer.getWidth(percent) / 2,
-                centerY - 5,
+                centerY - 4,
                 ACCENT,
                 false
         );
@@ -626,15 +605,11 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                 textRenderer,
                 "ШАНС УСПЕХА",
                 centerX - textRenderer.getWidth("ШАНС УСПЕХА") / 2,
-                y + 120,
+                y + 108,
                 MUTED,
                 false
         );
     }
-
-    // --------------------------------------------------
-    // ПАНЕЛИ И СЛОТЫ
-    // --------------------------------------------------
 
     private void drawPanel(
             DrawContext context,
@@ -706,98 +681,84 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         );
     }
 
+    // Рамки инвентаря совпадают с физическими слотами Handler.
     private void drawInventorySlotFrames(DrawContext context) {
-        // Основной инвентарь.
-        // Координаты самих слотов в Handler не меняются.
-        // Рамки сдвинуты на 1 px вправо и вверх.
-
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
                 drawSlotFrame(
                         context,
-                        x + 150 + col * 18,
-                        y + 167 + row * 18
+                        x + 149 + col * 18,
+                        y + 168 + row * 18
                 );
             }
         }
 
-        // Хотбар.
-
         for (int col = 0; col < 9; col++) {
             drawSlotFrame(
                     context,
-                    x + 150 + col * 18,
-                    y + 225
+                    x + 149 + col * 18,
+                    y + 226
             );
         }
     }
 
+    // Верхняя часть уменьшена, нижняя оставлена без изменений.
     private void drawMainBackground(DrawContext context) {
-        // Верхние три компактные панели.
-
         drawPanel(
                 context,
                 x + 15,
-                y + 15,
+                y + 22,
                 x + 150,
-                y + 140
+                y + 120
         );
 
         drawPanel(
                 context,
                 x + 155,
-                y + 15,
+                y + 22,
                 x + 275,
-                y + 140
+                y + 120
         );
 
         drawPanel(
                 context,
                 x + 280,
-                y + 15,
+                y + 22,
                 x + 415,
-                y + 140
+                y + 120
         );
-
-        // Зелёные верхние акценты.
 
         context.fill(
                 x + 15,
-                y + 15,
+                y + 22,
                 x + 150,
-                y + 18,
+                y + 25,
                 ACCENT
         );
 
         context.fill(
                 x + 155,
-                y + 15,
+                y + 22,
                 x + 275,
-                y + 18,
+                y + 25,
                 ACCENT
         );
 
         context.fill(
                 x + 280,
-                y + 15,
+                y + 22,
                 x + 415,
-                y + 18,
+                y + 25,
                 ACCENT
         );
 
-        // Рамки предметов сдвинуты на 1 px вправо и вверх,
-        // чтобы совпадать с отображением самих предметов.
-        // Координаты слотов Handler остаются прежними.
-
-        drawSlotFrame(context, x + 43, y + 66);
-        drawSlotFrame(context, x + 368, y + 66);
+        // Координаты физических слотов без дополнительных смещений.
+        drawSlotFrame(context, x + 42, y + 67);
+        drawSlotFrame(context, x + 367, y + 67);
 
         drawChanceWheel(context);
 
-        // Нижняя панель начинается рядом с инвентарём.
-        // Инвентарь занимает около 2/3 ширины,
-        // множители — около 1/3.
-
+        // Нижняя панель не изменена.
         drawPanel(
                 context,
                 x + 140,
@@ -816,10 +777,6 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
 
         drawInventorySlotFrames(context);
     }
-
-    // --------------------------------------------------
-    // КАТАЛОГ
-    // --------------------------------------------------
 
     private void drawSelectorOverlay(DrawContext context) {
         context.fill(
@@ -963,10 +920,6 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         return value.substring(0, maxLength - 2) + "..";
     }
 
-    // --------------------------------------------------
-    // BACKGROUND
-    // --------------------------------------------------
-
     @Override
     protected void drawBackground(
             DrawContext context,
@@ -986,10 +939,6 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
             drawMainBackground(context);
         }
     }
-
-    // --------------------------------------------------
-    // ТЕКСТ И ИНФОРМАЦИЯ
-    // --------------------------------------------------
 
     @Override
     protected void drawForeground(
@@ -1046,7 +995,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                         ? "Положи предмет"
                         : shorten(input.getName().getString(), 18),
                 20,
-                96,
+                91,
                 input.isEmpty() ? MUTED : WHITE,
                 false
         );
@@ -1057,12 +1006,10 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                         ? "Нажми, чтобы выбрать"
                         : shorten(target.getName().getString(), 18),
                 300,
-                96,
+                91,
                 target.isEmpty() ? ACCENT : WHITE,
                 false
         );
-
-        // Цена исходного предмета.
 
         if (!input.isEmpty()) {
             int price = UpgradeScreenHandler.getItemValue(
@@ -1074,13 +1021,11 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                     textRenderer,
                     price + " UC",
                     20,
-                    111,
+                    105,
                     ACCENT,
                     false
             );
         }
-
-        // Цена целевого предмета.
 
         if (!target.isEmpty()) {
             int price = UpgradeScreenHandler.getItemValue(
@@ -1092,7 +1037,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                     textRenderer,
                     price + " UC",
                     300,
-                    111,
+                    105,
                     ACCENT,
                     false
             );
@@ -1138,10 +1083,6 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                 false
         );
     }
-
-    // --------------------------------------------------
-    // TOOLTIP С ЦЕНОЙ UC
-    // --------------------------------------------------
 
     @Override
     protected void drawMouseoverTooltip(
@@ -1197,10 +1138,6 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                 mouseY
         );
     }
-
-    // --------------------------------------------------
-    // КЛИКИ
-    // --------------------------------------------------
 
     @Override
     public boolean mouseClicked(
@@ -1281,7 +1218,6 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
             return true;
         }
 
-        // Нажатие на реальный слот цели открывает каталог.
         if (button == 0) {
             int slotX = x + 367;
             int slotY = y + 67;
@@ -1303,10 +1239,6 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                 button
         );
     }
-
-    // --------------------------------------------------
-    // КЛАВИАТУРА
-    // --------------------------------------------------
 
     @Override
     public boolean keyPressed(
@@ -1427,10 +1359,6 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         );
     }
 
-    // --------------------------------------------------
-    // ПРОКРУТКА КАТАЛОГА
-    // --------------------------------------------------
-
     @Override
     public boolean mouseScrolled(
             double mouseX,
@@ -1465,10 +1393,6 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                 amount
         );
     }
-
-    // --------------------------------------------------
-    // RENDER
-    // --------------------------------------------------
 
     @Override
     public void render(
