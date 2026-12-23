@@ -116,10 +116,10 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                     }
                 }
         ).dimensions(
-                x + 115,
+                x + 155,
                 y + 258,
-                200,
-                22
+                150,
+                24
         ).build();
 
         addDrawableChild(upgradeButton);
@@ -132,13 +132,14 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
     private void createMultiplierButtons() {
         double[] multipliers = UpgradeScreenHandler.getMultipliers();
 
-        // Две компактные колонки справа от инвентаря.
+        // Две колонки: блок множителей занимает примерно треть
+        // нижней панели, а инвентарь — оставшиеся две трети.
         int[][] positions = {
-                {320, 164},
-                {362, 164},
-                {320, 188},
-                {362, 188},
-                {341, 212}
+                {315, 168},
+                {363, 168},
+                {315, 194},
+                {363, 194},
+                {339, 220}
         };
 
         multiplierButtons.clear();
@@ -165,8 +166,8 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
             ).dimensions(
                     x + positions[i][0],
                     y + positions[i][1],
-                    36,
-                    20
+                    44,
+                    22
             ).build();
 
             multiplierButtons.add(button);
@@ -514,11 +515,9 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
     // --------------------------------------------------
 
     private void drawChanceWheel(DrawContext context) {
-        // Центр колеса точно посередине между центрами слотов:
-        // source = 51, target = 376, середина = 213.5.
         int centerX = x + 214;
-        int centerY = y + 73;
-        int radius = 36;
+        int centerY = y + 77;
+        int radius = 38;
 
         float chance = Math.max(
                 0.0f,
@@ -627,7 +626,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                 textRenderer,
                 "ШАНС УСПЕХА",
                 centerX - textRenderer.getWidth("ШАНС УСПЕХА") / 2,
-                y + 113,
+                y + 120,
                 MUTED,
                 false
         );
@@ -709,14 +708,15 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
 
     private void drawInventorySlotFrames(DrawContext context) {
         // Основной инвентарь.
-        // Координаты сохранены без изменений.
+        // Координаты самих слотов в Handler не меняются.
+        // Рамки сдвинуты на 1 px вправо и вверх.
 
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
                 drawSlotFrame(
                         context,
-                        x + 149 + col * 18,
-                        y + 168 + row * 18
+                        x + 150 + col * 18,
+                        y + 167 + row * 18
                 );
             }
         }
@@ -726,31 +726,93 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         for (int col = 0; col < 9; col++) {
             drawSlotFrame(
                     context,
-                    x + 149 + col * 18,
-                    y + 226
+                    x + 150 + col * 18,
+                    y + 225
             );
         }
     }
 
     private void drawMainBackground(DrawContext context) {
-        // Компактная верхняя зона: предметы симметричны относительно колеса.
-        drawPanel(context, x + 18, y + 14, x + 136, y + 132);
-        drawPanel(context, x + 148, y + 14, x + 280, y + 132);
-        drawPanel(context, x + 292, y + 14, x + 412, y + 132);
+        // Верхние три компактные панели.
 
-        context.fill(x + 18, y + 14, x + 136, y + 17, ACCENT);
-        context.fill(x + 148, y + 14, x + 280, y + 17, ACCENT);
-        context.fill(x + 292, y + 14, x + 412, y + 17, ACCENT);
+        drawPanel(
+                context,
+                x + 15,
+                y + 15,
+                x + 150,
+                y + 140
+        );
 
-        // Реальные координаты слотов из UpgradeScreenHandler не меняем.
-        drawSlotFrame(context, x + 42, y + 67);
-        drawSlotFrame(context, x + 367, y + 67);
+        drawPanel(
+                context,
+                x + 155,
+                y + 15,
+                x + 275,
+                y + 140
+        );
+
+        drawPanel(
+                context,
+                x + 280,
+                y + 15,
+                x + 415,
+                y + 140
+        );
+
+        // Зелёные верхние акценты.
+
+        context.fill(
+                x + 15,
+                y + 15,
+                x + 150,
+                y + 18,
+                ACCENT
+        );
+
+        context.fill(
+                x + 155,
+                y + 15,
+                x + 275,
+                y + 18,
+                ACCENT
+        );
+
+        context.fill(
+                x + 280,
+                y + 15,
+                x + 415,
+                y + 18,
+                ACCENT
+        );
+
+        // Рамки предметов сдвинуты на 1 px вправо и вверх,
+        // чтобы совпадать с отображением самих предметов.
+        // Координаты слотов Handler остаются прежними.
+
+        drawSlotFrame(context, x + 43, y + 66);
+        drawSlotFrame(context, x + 368, y + 66);
 
         drawChanceWheel(context);
 
-        // Нижняя панель компактно обрамляет инвентарь и управление.
-        drawPanel(context, x + 18, y + 140, x + 412, y + 280);
-        context.fill(x + 18, y + 140, x + 412, y + 142, 0xFF343B47);
+        // Нижняя панель начинается рядом с инвентарём.
+        // Инвентарь занимает около 2/3 ширины,
+        // множители — около 1/3.
+
+        drawPanel(
+                context,
+                x + 140,
+                y + 150,
+                x + 415,
+                y + 280
+        );
+
+        context.fill(
+                x + 140,
+                y + 150,
+                x + 415,
+                y + 152,
+                0xFF343B47
+        );
 
         drawInventorySlotFrames(context);
     }
@@ -769,26 +831,26 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         );
 
         context.fill(
-                x + 10,
-                y + 10,
+                x + 12,
+                y + 12,
                 x + 420,
                 y + 280,
                 PANEL
         );
 
         context.fill(
-                x + 10,
-                y + 10,
+                x + 12,
+                y + 12,
                 x + 420,
-                y + 13,
+                y + 15,
                 ACCENT
         );
 
         context.drawText(
                 textRenderer,
                 "КАТАЛОГ ПРЕДМЕТОВ",
-                x + 18,
-                y + 26,
+                x + 25,
+                y + 30,
                 WHITE,
                 false
         );
@@ -796,8 +858,8 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         context.drawText(
                 textRenderer,
                 "Выбери предмет для улучшения",
-                x + 18,
-                y + 42,
+                x + 25,
+                y + 45,
                 MUTED,
                 false
         );
@@ -815,7 +877,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
             int row = index / 5;
 
             int itemX = x + 15 + column * 80;
-            int itemY = y + 90 + row * 35;
+            int itemY = y + 90 + row * 36;
 
             context.fill(
                     itemX,
@@ -835,7 +897,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
 
             context.drawItem(
                     stack,
-                    itemX + 4,
+                    itemX + 5,
                     itemY + 7
             );
 
@@ -867,8 +929,8 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
             context.drawText(
                     textRenderer,
                     "Ничего не найдено",
-                    x + 155,
-                    y + 155,
+                    x + 170,
+                    y + 165,
                     MUTED,
                     false
             );
@@ -982,7 +1044,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                 textRenderer,
                 input.isEmpty()
                         ? "Положи предмет"
-                        : shorten(input.getName().getString(), 14),
+                        : shorten(input.getName().getString(), 18),
                 20,
                 96,
                 input.isEmpty() ? MUTED : WHITE,
@@ -993,7 +1055,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                 textRenderer,
                 target.isEmpty()
                         ? "Нажми, чтобы выбрать"
-                        : shorten(target.getName().getString(), 14),
+                        : shorten(target.getName().getString(), 18),
                 300,
                 96,
                 target.isEmpty() ? ACCENT : WHITE,
@@ -1012,7 +1074,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                     textRenderer,
                     price + " UC",
                     20,
-                    110,
+                    111,
                     ACCENT,
                     false
             );
@@ -1030,7 +1092,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                     textRenderer,
                     price + " UC",
                     300,
-                    110,
+                    111,
                     ACCENT,
                     false
             );
@@ -1041,8 +1103,8 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                 context.drawText(
                         textRenderer,
                         "УСПЕХ!",
-                        190,
-                        125,
+                        195,
+                        126,
                         ACCENT,
                         false
                 );
@@ -1050,8 +1112,8 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                 context.drawText(
                         textRenderer,
                         "НЕУДАЧА",
-                        185,
-                        125,
+                        190,
+                        126,
                         RED,
                         false
                 );
@@ -1070,8 +1132,8 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         context.drawText(
                 textRenderer,
                 "МНОЖИТЕЛЬ",
-                320,
-                151,
+                315,
+                155,
                 MUTED,
                 false
         );
@@ -1162,7 +1224,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                     int row = index / 5;
 
                     int itemX = x + 15 + column * 80;
-                    int itemY = y + 90 + row * 35;
+                    int itemY = y + 90 + row * 36;
 
                     if (mouseX >= itemX
                             && mouseX <= itemX + 74
