@@ -8,7 +8,6 @@ import net.minecraft.inventory.SimpleInventory;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.recipe.CraftingRecipe;
 import net.minecraft.recipe.Ingredient;
 import net.minecraft.recipe.Recipe;
 import net.minecraft.recipe.RecipeType;
@@ -34,17 +33,11 @@ import java.util.stream.StreamSupport;
 public class UpgradeScreenHandler extends ScreenHandler {
 
     private static final int SELECT_ITEM_BUTTON_BASE = 1000;
-
     private static final List<Item> CATALOG = buildCatalog();
 
     private final Inventory upgradeInventory;
     private final PropertyDelegate properties = new ArrayPropertyDelegate(3);
 
-    /**
-     * Контекст расчёта цен.
-     * Рецепты и вычисленные значения кешируются,
-     * чтобы не пересчитывать всё при каждом отображении.
-     */
     public static final class PricingContext {
         private final World world;
         private final List<Recipe<?>> recipes;
@@ -52,20 +45,10 @@ public class UpgradeScreenHandler extends ScreenHandler {
 
         private PricingContext(World world) {
             this.world = world;
-
             recipes = new ArrayList<>();
-
-            recipes.addAll(
-                    world.getRecipeManager().listAllOfType(RecipeType.CRAFTING)
-            );
-
-            recipes.addAll(
-                    world.getRecipeManager().listAllOfType(RecipeType.SMITHING)
-            );
-
-            recipes.addAll(
-                    world.getRecipeManager().listAllOfType(RecipeType.STONECUTTING)
-            );
+            recipes.addAll(world.getRecipeManager().listAllOfType(RecipeType.CRAFTING));
+            recipes.addAll(world.getRecipeManager().listAllOfType(RecipeType.SMITHING));
+            recipes.addAll(world.getRecipeManager().listAllOfType(RecipeType.STONECUTTING));
         }
     }
 
@@ -78,7 +61,6 @@ public class UpgradeScreenHandler extends ScreenHandler {
 
         upgradeInventory = new SimpleInventory(2);
 
-        // Исходный предмет. Координаты оставлены исходными.
         addSlot(new Slot(upgradeInventory, 0, 42, 67) {
             @Override
             public boolean canInsert(ItemStack stack) {
@@ -86,7 +68,6 @@ public class UpgradeScreenHandler extends ScreenHandler {
             }
         });
 
-        // Целевой предмет. Выбор только через каталог.
         addSlot(new Slot(upgradeInventory, 1, 367, 67) {
             @Override
             public boolean canInsert(ItemStack stack) {
@@ -99,24 +80,25 @@ public class UpgradeScreenHandler extends ScreenHandler {
             }
         });
 
-        // Инвентарь оставлен без изменений.
+        // Основной инвентарь: 3 ряда по 9 слотов.
+        // Начальная координата совпадает с визуальной сеткой экрана.
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
                 addSlot(new Slot(
                         playerInventory,
                         col + row * 9 + 9,
-                        79 + col * 18,
+                        149 + col * 18,
                         168 + row * 18
                 ));
             }
         }
 
-        // Хотбар оставлен без изменений.
+        // Хотбар.
         for (int col = 0; col < 9; col++) {
             addSlot(new Slot(
                     playerInventory,
                     col,
-                    79 + col * 18,
+                    149 + col * 18,
                     226
             ));
         }
@@ -156,7 +138,6 @@ public class UpgradeScreenHandler extends ScreenHandler {
 
         for (int rawId : uniqueIds) {
             Item item = Registries.ITEM.get(rawId);
-
             if (item != Items.AIR) {
                 items.add(item);
             }
@@ -165,18 +146,12 @@ public class UpgradeScreenHandler extends ScreenHandler {
         items.sort(
                 Comparator.comparingInt(
                         (Item item) -> getItemValue(item.getDefaultStack())
-                ).thenComparing(
-                        item -> Registries.ITEM.getId(item).toString()
-                )
+                ).thenComparing(item -> Registries.ITEM.getId(item).toString())
         );
 
         return List.copyOf(items);
     }
 
-    /**
-     * Стоимость без доступа к миру:
-     * используется как базовая цена для предметов без рецептов.
-     */
     public static int getItemValue(ItemStack stack) {
         if (stack.isEmpty()) {
             return 0;
@@ -190,21 +165,12 @@ public class UpgradeScreenHandler extends ScreenHandler {
         return applyDurability(stack, value);
     }
 
-    /**
-     * Стоимость с учётом рецептов текущего мира.
-     */
     public static int getItemValue(ItemStack stack, World world) {
         PricingContext context = createPricingContext(world);
         return getItemValue(stack, context);
     }
 
-    /**
-     * Стоимость с использованием общего кеша.
-     */
-    public static int getItemValue(
-            ItemStack stack,
-            PricingContext context
-    ) {
+    public static int getItemValue(ItemStack stack, PricingContext context) {
         if (stack.isEmpty()) {
             return 0;
         }
@@ -238,12 +204,6 @@ public class UpgradeScreenHandler extends ScreenHandler {
         return Math.max(1, value);
     }
 
-    /**
-     * Рекурсивный расчёт стоимости одного предмета.
-     *
-     * Если существует несколько рецептов, берётся самый дешёвый.
-     * Если рецепта нет, остаётся базовая цена.
-     */
     private static int getRecipeValue(
             Item item,
             PricingContext context,
@@ -251,7 +211,6 @@ public class UpgradeScreenHandler extends ScreenHandler {
             int depth
     ) {
         Integer cached = context.cache.get(item);
-
         if (cached != null) {
             return cached;
         }
@@ -263,13 +222,11 @@ public class UpgradeScreenHandler extends ScreenHandler {
                 Registries.ITEM.getId(item).getPath()
         );
 
-        // Защита от циклических рецептов.
         if (depth > 24 || !visiting.add(item)) {
             return baseValue;
         }
 
         int cheapestRecipeValue = Integer.MAX_VALUE;
-
         boolean hasRecipe = false;
 
         for (Recipe<?> recipe : context.recipes) {
@@ -345,18 +302,12 @@ public class UpgradeScreenHandler extends ScreenHandler {
 
         visiting.remove(item);
 
-        int result = hasRecipe
-                ? cheapestRecipeValue
-                : baseValue;
-
+        int result = hasRecipe ? cheapestRecipeValue : baseValue;
         context.cache.put(item, result);
 
         return result;
     }
 
-    /**
-     * Базовые цены для предметов без рецептов.
-     */
     private static int getBaseValue(ItemStack stack, String id) {
         int value = switch (id) {
             case "dirt", "coarse_dirt", "rooted_dirt",
@@ -427,10 +378,7 @@ public class UpgradeScreenHandler extends ScreenHandler {
         return Math.max(1, value);
     }
 
-    private static int valueFromRarityAndMaterial(
-            ItemStack stack,
-            String id
-    ) {
+    private static int valueFromRarityAndMaterial(ItemStack stack, String id) {
         int value = switch (stack.getRarity()) {
             case COMMON -> 5;
             case UNCOMMON -> 25;
@@ -493,10 +441,7 @@ public class UpgradeScreenHandler extends ScreenHandler {
         return value;
     }
 
-    public static double calculateChance(
-            ItemStack source,
-            ItemStack target
-    ) {
+    public static double calculateChance(ItemStack source, ItemStack target) {
         int sourceValue = getItemValue(source);
         int targetValue = getItemValue(target);
 
@@ -504,10 +449,7 @@ public class UpgradeScreenHandler extends ScreenHandler {
             return 0.0;
         }
 
-        return Math.max(
-                0.1,
-                Math.min(90.0, 90.0 * sourceValue / targetValue)
-        );
+        return Math.max(0.1, Math.min(90.0, 90.0 * sourceValue / targetValue));
     }
 
     public static double calculateChance(
@@ -522,10 +464,7 @@ public class UpgradeScreenHandler extends ScreenHandler {
             return 0.0;
         }
 
-        return Math.max(
-                0.1,
-                Math.min(90.0, 90.0 * sourceValue / targetValue)
-        );
+        return Math.max(0.1, Math.min(90.0, 90.0 * sourceValue / targetValue));
     }
 
     public int getChanceTenths() {
@@ -562,7 +501,6 @@ public class UpgradeScreenHandler extends ScreenHandler {
             }
 
             upgradeInventory.setStack(1, new ItemStack(selected));
-
             updateChanceProperty(player.getWorld());
             sendContentUpdates();
 
@@ -597,15 +535,11 @@ public class UpgradeScreenHandler extends ScreenHandler {
         }
 
         if (source.isOf(target.getItem())) {
-            player.sendMessage(
-                    Text.literal("Выбери другой предмет."),
-                    true
-            );
+            player.sendMessage(Text.literal("Выбери другой предмет."), true);
             return;
         }
 
         PricingContext pricing = createPricingContext(player.getWorld());
-
         double chance = calculateChance(source, target, pricing);
 
         if (chance <= 0.0) {
@@ -675,7 +609,6 @@ public class UpgradeScreenHandler extends ScreenHandler {
             PlayerEntity player
     ) {
         super.onSlotClick(slotIndex, button, actionType, player);
-
         updateChanceProperty(player.getWorld());
         sendContentUpdates();
     }
@@ -716,7 +649,6 @@ public class UpgradeScreenHandler extends ScreenHandler {
         }
 
         slot.onTakeItem(player, stack);
-
         updateChanceProperty(player.getWorld());
 
         return original;
