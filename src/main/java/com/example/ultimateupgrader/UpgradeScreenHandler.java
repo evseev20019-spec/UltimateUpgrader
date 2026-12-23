@@ -1,4 +1,3 @@
-
 package com.example.ultimateupgrader;
 
 import net.minecraft.entity.player.PlayerEntity;
@@ -33,6 +32,14 @@ import java.util.stream.StreamSupport;
 public class UpgradeScreenHandler extends ScreenHandler {
 
     private static final int SELECT_ITEM_BUTTON_BASE = 1000;
+    private static final int MULTIPLIER_BUTTON_BASE = 1;
+
+    private static final double[] MULTIPLIERS = {
+            1.5, 2.0, 3.0, 4.0, 8.0
+    };
+
+    private static final double MULTIPLIER_PRICE_TOLERANCE = 0.05;
+
     private static final List<Item> CATALOG = buildCatalog();
 
     private final Inventory upgradeInventory;
@@ -61,6 +68,7 @@ public class UpgradeScreenHandler extends ScreenHandler {
 
         upgradeInventory = new SimpleInventory(2);
 
+        // Исходный предмет.
         addSlot(new Slot(upgradeInventory, 0, 42, 67) {
             @Override
             public boolean canInsert(ItemStack stack) {
@@ -68,6 +76,7 @@ public class UpgradeScreenHandler extends ScreenHandler {
             }
         });
 
+        // Целевой предмет.
         addSlot(new Slot(upgradeInventory, 1, 367, 67) {
             @Override
             public boolean canInsert(ItemStack stack) {
@@ -80,8 +89,7 @@ public class UpgradeScreenHandler extends ScreenHandler {
             }
         });
 
-        // Основной инвентарь: 3 ряда по 9 слотов.
-        // Начальная координата совпадает с визуальной сеткой экрана.
+        // Основной инвентарь: координаты не изменять.
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
                 addSlot(new Slot(
@@ -93,7 +101,7 @@ public class UpgradeScreenHandler extends ScreenHandler {
             }
         }
 
-        // Хотбар.
+        // Хотбар: координаты не изменять.
         for (int col = 0; col < 9; col++) {
             addSlot(new Slot(
                     playerInventory,
@@ -108,6 +116,10 @@ public class UpgradeScreenHandler extends ScreenHandler {
 
     public static List<Item> getCatalog() {
         return CATALOG;
+    }
+
+    public static double[] getMultipliers() {
+        return MULTIPLIERS.clone();
     }
 
     public static boolean isAllowedItem(ItemStack stack) {
@@ -138,6 +150,7 @@ public class UpgradeScreenHandler extends ScreenHandler {
 
         for (int rawId : uniqueIds) {
             Item item = Registries.ITEM.get(rawId);
+
             if (item != Items.AIR) {
                 items.add(item);
             }
@@ -211,6 +224,7 @@ public class UpgradeScreenHandler extends ScreenHandler {
             int depth
     ) {
         Integer cached = context.cache.get(item);
+
         if (cached != null) {
             return cached;
         }
@@ -449,7 +463,10 @@ public class UpgradeScreenHandler extends ScreenHandler {
             return 0.0;
         }
 
-        return Math.max(0.1, Math.min(90.0, 90.0 * sourceValue / targetValue));
+        return Math.max(
+                0.1,
+                Math.min(90.0, 90.0 * sourceValue / targetValue)
+        );
     }
 
     public static double calculateChance(
@@ -464,7 +481,10 @@ public class UpgradeScreenHandler extends ScreenHandler {
             return 0.0;
         }
 
-        return Math.max(0.1, Math.min(90.0, 90.0 * sourceValue / targetValue));
+        return Math.max(
+                0.1,
+                Math.min(90.0, 90.0 * sourceValue / targetValue)
+        );
     }
 
     public int getChanceTenths() {
@@ -486,6 +506,17 @@ public class UpgradeScreenHandler extends ScreenHandler {
             return true;
         }
 
+        // Кнопки множителей: 1.5x, 2x, 3x, 4x, 8x.
+        if (id >= MULTIPLIER_BUTTON_BASE
+                && id < MULTIPLIER_BUTTON_BASE + MULTIPLIERS.length) {
+            selectTargetByMultiplier(
+                    player,
+                    MULTIPLIERS[id - MULTIPLIER_BUTTON_BASE]
+            );
+            return true;
+        }
+
+        // Ручной выбор предмета из каталога.
         if (id >= SELECT_ITEM_BUTTON_BASE) {
             int rawId = id - SELECT_ITEM_BUTTON_BASE;
 
@@ -508,6 +539,94 @@ public class UpgradeScreenHandler extends ScreenHandler {
         }
 
         return false;
+    }
+
+    private void selectTargetByMultiplier(
+            PlayerEntity player,
+            double multiplier
+    ) {
+        if (player.getWorld().isClient) {
+            return;
+        }
+
+        ItemStack source = upgradeInventory.getStack(0);
+
+        if (source.isEmpty()) {
+            player.sendMessage(
+                    Text.literal("Сначала положи исходный предмет."),
+                    true
+            );
+            return;
+        }
+
+        int sourceValue = getItemValue(
+                source,
+                createPricingContext(player.getWorld())
+        );
+
+        if (sourceValue <= 0) {
+            player.sendMessage(
+                    Text.literal("Не удалось определить стоимость исходного предмета."),
+                    true
+            );
+            return;
+        }
+
+        double desiredValue = sourceValue * multiplier;
+        double minimumValue = desiredValue * (1.0 - MULTIPLIER_PRICE_TOLERANCE);
+        double maximumValue = desiredValue * (1.0 + MULTIPLIER_PRICE_TOLERANCE);
+
+        PricingContext pricing = createPricingContext(player.getWorld());
+
+        Item bestItem = null;
+        double bestDifference = Double.MAX_VALUE;
+
+        for (Item candidate : CATALOG) {
+            if (candidate == source.getItem()) {
+                continue;
+            }
+
+            ItemStack candidateStack = candidate.getDefaultStack();
+
+            if (!isAllowedItem(candidateStack)) {
+                continue;
+            }
+
+            int candidateValue = getItemValue(candidateStack, pricing);
+
+            if (candidateValue < minimumValue
+                    || candidateValue > maximumValue) {
+                continue;
+            }
+
+            double difference = Math.abs(candidateValue - desiredValue);
+
+            if (difference < bestDifference) {
+                bestDifference = difference;
+                bestItem = candidate;
+            } else if (Double.compare(difference, bestDifference) == 0
+                    && bestItem != null
+                    && Registries.ITEM.getId(candidate).toString()
+                    .compareTo(Registries.ITEM.getId(bestItem).toString()) < 0) {
+                bestItem = candidate;
+            }
+        }
+
+        if (bestItem == null) {
+            player.sendMessage(
+                    Text.literal(
+                            "Не найден предмет стоимостью около "
+                                    + Math.round(desiredValue)
+                                    + " UC. Текущая цель не изменена."
+                    ),
+                    true
+            );
+            return;
+        }
+
+        upgradeInventory.setStack(1, new ItemStack(bestItem));
+        updateChanceProperty(player.getWorld());
+        sendContentUpdates();
     }
 
     private void performUpgrade(PlayerEntity player) {
@@ -535,7 +654,10 @@ public class UpgradeScreenHandler extends ScreenHandler {
         }
 
         if (source.isOf(target.getItem())) {
-            player.sendMessage(Text.literal("Выбери другой предмет."), true);
+            player.sendMessage(
+                    Text.literal("Выбери другой предмет."),
+                    true
+            );
             return;
         }
 
