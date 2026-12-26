@@ -38,14 +38,16 @@ public class UpgradeScreenHandler extends ScreenHandler {
     private static final int MULTIPLIER_BUTTON_BASE = 1;
 
     public static final int CUSTOM_MULTIPLIER_BUTTON_BASE = 100_000;
-    public static final int CUSTOM_MULTIPLIER_BUTTON_STRIDE = 10_001;
+    public static final int CUSTOM_MULTIPLIER_BUTTON_STRIDE = 20_001;
     public static final int CUSTOM_MULTIPLIER_SCALE = 100;
+    public static final int CUSTOM_PERCENT_FLAG = 10_000;
 
     private static final double[] MULTIPLIERS = {
             1.5, 2.0, 3.0, 4.0, 8.0
     };
 
     private static final double MULTIPLIER_PRICE_TOLERANCE = 0.05;
+    private static final double PERCENT_CHANCE_TOLERANCE = 5.0;
 
     private static final List<Item> CATALOG = buildCatalog();
 
@@ -97,7 +99,7 @@ public class UpgradeScreenHandler extends ScreenHandler {
             }
         });
 
-        // Координаты инвентаря оставлены без изменений.
+        // Координаты инвентаря не изменять.
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
                 addSlot(new Slot(
@@ -541,7 +543,7 @@ public class UpgradeScreenHandler extends ScreenHandler {
             return true;
         }
 
-        // Старые кнопки оставлены для совместимости.
+        // Старые фиксированные кнопки.
         if (id >= MULTIPLIER_BUTTON_BASE
                 && id < MULTIPLIER_BUTTON_BASE + MULTIPLIERS.length) {
             selectTargetByMultiplier(
@@ -551,29 +553,48 @@ public class UpgradeScreenHandler extends ScreenHandler {
             return true;
         }
 
-        // Новые настраиваемые кнопки.
+        // Настраиваемые кнопки: множитель или процент.
+        int customButtonEnd = CUSTOM_MULTIPLIER_BUTTON_BASE
+                + 5 * CUSTOM_MULTIPLIER_BUTTON_STRIDE;
+
         if (id >= CUSTOM_MULTIPLIER_BUTTON_BASE
-                && id < CUSTOM_MULTIPLIER_BUTTON_BASE
-                + 5 * CUSTOM_MULTIPLIER_BUTTON_STRIDE) {
+                && id < customButtonEnd) {
 
             int encoded = id - CUSTOM_MULTIPLIER_BUTTON_BASE;
 
             int index = encoded / CUSTOM_MULTIPLIER_BUTTON_STRIDE;
-            int scaledMultiplier = encoded % CUSTOM_MULTIPLIER_BUTTON_STRIDE;
+            int valueCode = encoded % CUSTOM_MULTIPLIER_BUTTON_STRIDE;
 
-            if (index < 0 || index >= 5
-                    || scaledMultiplier < 120
-                    || scaledMultiplier > 10_000) {
+            if (index < 0 || index >= 5) {
+                return false;
+            }
+
+            if (valueCode >= CUSTOM_PERCENT_FLAG) {
+                int scaledPercent = valueCode - CUSTOM_PERCENT_FLAG;
+
+                if (scaledPercent < 100 || scaledPercent > 9000) {
+                    return false;
+                }
+
+                double desiredChance =
+                        scaledPercent / (double) CUSTOM_MULTIPLIER_SCALE;
+
+                selectTargetByChance(player, desiredChance);
+                return true;
+            }
+
+            if (valueCode < 120 || valueCode > 10_000) {
                 return false;
             }
 
             double multiplier =
-                    scaledMultiplier / (double) CUSTOM_MULTIPLIER_SCALE;
+                    valueCode / (double) CUSTOM_MULTIPLIER_SCALE;
 
             selectTargetByMultiplier(player, multiplier);
             return true;
         }
 
+        // Выбор предмета из каталога с учётом количества.
         if (id >= SELECT_ITEM_QUANTITY_BUTTON_BASE) {
             int encoded = id - SELECT_ITEM_QUANTITY_BUTTON_BASE;
 
@@ -637,8 +658,10 @@ public class UpgradeScreenHandler extends ScreenHandler {
         }
 
         double desiredValue = sourceValue * multiplier;
-        double minimumValue = desiredValue * (1.0 - MULTIPLIER_PRICE_TOLERANCE);
-        double maximumValue = desiredValue * (1.0 + MULTIPLIER_PRICE_TOLERANCE);
+        double minimumValue = desiredValue
+                * (1.0 - MULTIPLIER_PRICE_TOLERANCE);
+        double maximumValue = desiredValue
+                * (1.0 + MULTIPLIER_PRICE_TOLERANCE);
 
         Item bestItem = null;
         double bestDifference = Double.MAX_VALUE;
@@ -663,13 +686,10 @@ public class UpgradeScreenHandler extends ScreenHandler {
 
             double difference = Math.abs(candidateValue - desiredValue);
 
-            if (difference < bestDifference) {
+            if (difference < bestDifference
+                    || (Double.compare(difference, bestDifference) == 0
+                    && isIdBefore(candidate, bestItem))) {
                 bestDifference = difference;
-                bestItem = candidate;
-            } else if (Double.compare(difference, bestDifference) == 0
-                    && bestItem != null
-                    && Registries.ITEM.getId(candidate).toString()
-                    .compareTo(Registries.ITEM.getId(bestItem).toString()) < 0) {
                 bestItem = candidate;
             }
         }
@@ -681,6 +701,97 @@ public class UpgradeScreenHandler extends ScreenHandler {
         upgradeInventory.setStack(1, new ItemStack(bestItem));
         updateChanceProperty(player.getWorld());
         sendContentUpdates();
+    }
+
+    /**
+     * Подбирает предмет с шансом, максимально близким к заданному.
+     * Сначала ищет предметы в пределах ±5 процентных пунктов.
+     * Если таких предметов нет, выбирает ближайший доступный вариант.
+     */
+    private void selectTargetByChance(
+            PlayerEntity player,
+            double desiredChance
+    ) {
+        if (player.getWorld().isClient || pendingRoll
+                || !Double.isFinite(desiredChance)
+                || desiredChance < 1.0
+                || desiredChance > 90.0) {
+            return;
+        }
+
+        ItemStack source = upgradeInventory.getStack(0);
+
+        if (source.isEmpty()) {
+            return;
+        }
+
+        PricingContext pricing = createPricingContext(player.getWorld());
+
+        Item bestWithinTolerance = null;
+        double bestWithinDifference = Double.MAX_VALUE;
+
+        Item bestOverall = null;
+        double bestOverallDifference = Double.MAX_VALUE;
+
+        for (Item candidate : CATALOG) {
+            if (candidate == source.getItem()) {
+                continue;
+            }
+
+            ItemStack candidateStack = candidate.getDefaultStack();
+
+            if (!isAllowedItem(candidateStack)) {
+                continue;
+            }
+
+            double candidateChance = calculateChance(
+                    source,
+                    candidateStack,
+                    pricing
+            );
+
+            if (candidateChance <= 0.0) {
+                continue;
+            }
+
+            double difference = Math.abs(candidateChance - desiredChance);
+
+            if (difference < bestOverallDifference
+                    || (Double.compare(difference, bestOverallDifference) == 0
+                    && isIdBefore(candidate, bestOverall))) {
+                bestOverallDifference = difference;
+                bestOverall = candidate;
+            }
+
+            if (difference <= PERCENT_CHANCE_TOLERANCE
+                    && (difference < bestWithinDifference
+                    || (Double.compare(difference, bestWithinDifference) == 0
+                    && isIdBefore(candidate, bestWithinTolerance)))) {
+                bestWithinDifference = difference;
+                bestWithinTolerance = candidate;
+            }
+        }
+
+        Item selected = bestWithinTolerance != null
+                ? bestWithinTolerance
+                : bestOverall;
+
+        if (selected == null) {
+            return;
+        }
+
+        upgradeInventory.setStack(1, selected.getDefaultStack());
+        updateChanceProperty(player.getWorld());
+        sendContentUpdates();
+    }
+
+    private boolean isIdBefore(Item candidate, Item current) {
+        if (current == null) {
+            return true;
+        }
+
+        return Registries.ITEM.getId(candidate).toString()
+                .compareTo(Registries.ITEM.getId(current).toString()) < 0;
     }
 
     private void performUpgrade(PlayerEntity player) {
@@ -704,6 +815,8 @@ public class UpgradeScreenHandler extends ScreenHandler {
         }
 
         PricingContext pricing = createPricingContext(player.getWorld());
+
+        // Используется фактический шанс выбранной пары предметов.
         double chance = calculateChance(source, target, pricing);
 
         if (chance <= 0.0) {
