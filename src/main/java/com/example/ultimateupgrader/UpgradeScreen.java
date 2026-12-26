@@ -74,7 +74,6 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
             Text title
     ) {
         super(handler, inventory, title);
-
         backgroundWidth = SCREEN_WIDTH;
         backgroundHeight = SCREEN_HEIGHT;
     }
@@ -105,10 +104,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                 Text.literal("АПГРЕЙД"),
                 button -> {
                     if (client != null && client.interactionManager != null) {
-                        client.interactionManager.clickButton(
-                                handler.syncId,
-                                0
-                        );
+                        client.interactionManager.clickButton(handler.syncId, 0);
                     }
                 }
         ).dimensions(
@@ -149,9 +145,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
             ButtonWidget button = ButtonWidget.builder(
                     Text.literal(label),
                     widget -> {
-                        if (client != null
-                                && client.interactionManager != null) {
-
+                        if (client != null && client.interactionManager != null) {
                             client.interactionManager.clickButton(
                                     handler.syncId,
                                     MULTIPLIER_BUTTON_BASE + index
@@ -172,41 +166,23 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
 
     private void createCatalogWidgets() {
         searchField = new TextFieldWidget(
-                textRenderer,
-                x + 18,
-                y + 58,
-                230,
-                20,
+                textRenderer, x + 18, y + 58, 230, 20,
                 Text.literal("Поиск")
         );
-
-        searchField.setPlaceholder(
-                Text.literal("Название предмета...")
-        );
-
+        searchField.setPlaceholder(Text.literal("Название предмета..."));
         searchField.setMaxLength(40);
 
         minPriceField = new TextFieldWidget(
-                textRenderer,
-                x + 258,
-                y + 58,
-                60,
-                20,
+                textRenderer, x + 258, y + 58, 60, 20,
                 Text.literal("От")
         );
-
         minPriceField.setPlaceholder(Text.literal("От"));
         minPriceField.setMaxLength(10);
 
         maxPriceField = new TextFieldWidget(
-                textRenderer,
-                x + 328,
-                y + 58,
-                85,
-                20,
+                textRenderer, x + 328, y + 58, 85, 20,
                 Text.literal("До")
         );
-
         maxPriceField.setPlaceholder(Text.literal("До"));
         maxPriceField.setMaxLength(10);
 
@@ -220,12 +196,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                     catalogPage = Math.max(0, catalogPage - 1);
                     updateCatalog();
                 }
-        ).dimensions(
-                x + 18,
-                y + 258,
-                90,
-                20
-        ).build();
+        ).dimensions(x + 18, y + 258, 90, 20).build();
 
         nextButton = ButtonWidget.builder(
                 Text.literal("Далее"),
@@ -233,25 +204,14 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                     if ((catalogPage + 1) * 20 < filteredItems.size()) {
                         catalogPage++;
                     }
-
                     updateCatalog();
                 }
-        ).dimensions(
-                x + 322,
-                y + 258,
-                90,
-                20
-        ).build();
+        ).dimensions(x + 322, y + 258, 90, 20).build();
 
         closeButton = ButtonWidget.builder(
                 Text.literal("Закрыть"),
                 button -> closeSelector()
-        ).dimensions(
-                x + 160,
-                y + 258,
-                110,
-                20
-        ).build();
+        ).dimensions(x + 160, y + 258, 110, 20).build();
 
         addDrawableChild(previousButton);
         addDrawableChild(nextButton);
@@ -270,9 +230,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         if (nextButton != null) nextButton.visible = visible;
         if (closeButton != null) closeButton.visible = visible;
 
-        if (upgradeButton != null) {
-            upgradeButton.visible = !visible;
-        }
+        if (upgradeButton != null) upgradeButton.visible = !visible;
 
         for (ButtonWidget button : multiplierButtons) {
             button.visible = !visible;
@@ -294,7 +252,6 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
 
     private void closeSelector() {
         selectorOpen = false;
-
         setCatalogWidgetsVisible(false);
 
         searchField.setFocused(false);
@@ -305,9 +262,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
     }
 
     private void updateCatalog() {
-        if (searchField == null
-                || minPriceField == null
-                || maxPriceField == null) {
+        if (searchField == null || minPriceField == null || maxPriceField == null) {
             return;
         }
 
@@ -321,18 +276,13 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         for (Item item : UpgradeScreenHandler.getCatalog()) {
             ItemStack stack = item.getDefaultStack();
 
-            String name = stack.getName()
-                    .getString()
-                    .toLowerCase(Locale.ROOT);
+            String name = stack.getName().getString().toLowerCase(Locale.ROOT);
 
             if (!search.isEmpty() && !name.contains(search)) {
                 continue;
             }
 
-            int price = UpgradeScreenHandler.getItemValue(
-                    stack,
-                    pricingContext
-            );
+            int price = UpgradeScreenHandler.getItemValue(stack, pricingContext);
 
             if (price < min || price > max) {
                 continue;
@@ -350,32 +300,22 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
             Item secondItem = Registries.ITEM.get(second);
 
             int firstValue = UpgradeScreenHandler.getItemValue(
-                    firstItem.getDefaultStack(),
-                    pricingContext
+                    firstItem.getDefaultStack(), pricingContext
             );
 
             int secondValue = UpgradeScreenHandler.getItemValue(
-                    secondItem.getDefaultStack(),
-                    pricingContext
+                    secondItem.getDefaultStack(), pricingContext
             );
 
             int comparison = Integer.compare(firstValue, secondValue);
 
-            if (comparison != 0) {
-                return comparison;
-            }
+            if (comparison != 0) return comparison;
 
             return Registries.ITEM.getId(firstItem).toString()
-                    .compareTo(
-                            Registries.ITEM.getId(secondItem).toString()
-                    );
+                    .compareTo(Registries.ITEM.getId(secondItem).toString());
         });
 
-        int maxPage = Math.max(
-                0,
-                (filteredItems.size() - 1) / 20
-        );
-
+        int maxPage = Math.max(0, (filteredItems.size() - 1) / 20);
         catalogPage = Math.min(catalogPage, maxPage);
 
         if (previousButton != null) {
@@ -383,19 +323,14 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         }
 
         if (nextButton != null) {
-            nextButton.active =
-                    (catalogPage + 1) * 20 < filteredItems.size();
+            nextButton.active = (catalogPage + 1) * 20 < filteredItems.size();
         }
     }
 
     private int parsePrice(String value, int fallback) {
         try {
-            if (value == null || value.trim().isEmpty()) {
-                return fallback;
-            }
-
+            if (value == null || value.trim().isEmpty()) return fallback;
             return Integer.parseInt(value.trim());
-
         } catch (NumberFormatException ignored) {
             return fallback;
         }
@@ -403,21 +338,14 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
 
     private static float normalizeAngle(float angle) {
         angle %= 360.0f;
-
-        if (angle < 0) {
-            angle += 360.0f;
-        }
-
+        if (angle < 0) angle += 360.0f;
         return angle;
     }
 
     private void startWheelAnimation() {
         float chance = Math.max(
                 0.0f,
-                Math.min(
-                        90.0f,
-                        handler.getChanceTenths() / 10.0f
-                )
+                Math.min(90.0f, handler.getChanceTenths() / 10.0f)
         );
 
         boolean success = handler.getRollSuccess() == 1;
@@ -430,9 +358,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                     (Math.random() * 2.0 - 1.0)
                             * Math.max(0.0, greenHalfAngle - 2.0)
             );
-
             targetAngle = 90.0f + offset;
-
         } else {
             float redHalfAngle = (100.0f - chance) * 1.8f;
 
@@ -440,7 +366,6 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                     (Math.random() * 2.0 - 1.0)
                             * Math.max(0.0, redHalfAngle - 2.0)
             );
-
             targetAngle = 270.0f + offset;
         }
 
@@ -449,15 +374,10 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         float normalizedStart = normalizeAngle(pointerAngle);
         float normalizedTarget = normalizeAngle(targetAngle);
 
-        float finalDelta = normalizeAngle(
-                normalizedTarget - normalizedStart
-        );
+        float finalDelta = normalizeAngle(normalizedTarget - normalizedStart);
 
-        spinTotalRotation =
-                360.0f * SPIN_ROTATIONS + finalDelta;
-
+        spinTotalRotation = 360.0f * SPIN_ROTATIONS + finalDelta;
         animationStartTime = Util.getMeasuringTimeMs();
-
         spinning = true;
     }
 
@@ -469,31 +389,43 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
             startWheelAnimation();
         }
 
-        if (!spinning) {
-            return;
-        }
+        if (!spinning) return;
 
         long elapsed = Util.getMeasuringTimeMs() - animationStartTime;
 
         float progress = Math.min(
                 1.0f,
-                Math.max(
-                        0.0f,
-                        elapsed / (float) SPIN_DURATION_MS
-                )
+                Math.max(0.0f, elapsed / (float) SPIN_DURATION_MS)
         );
 
-        float eased = 1.0f - (float) Math.pow(
-                1.0f - progress,
-                3.0
-        );
+        float eased = 1.0f - (float) Math.pow(1.0f - progress, 3.0);
 
-        pointerAngle =
-                spinStartAngle + spinTotalRotation * eased;
+        pointerAngle = spinStartAngle + spinTotalRotation * eased;
 
         if (progress >= 1.0f) {
             pointerAngle = normalizeAngle(pointerAngle);
             spinning = false;
+        }
+    }
+
+    // Рисует круг без квадратных заливок.
+    private void drawFilledCircle(
+            DrawContext context,
+            int centerX,
+            int centerY,
+            int radius,
+            int color
+    ) {
+        for (int dy = -radius; dy <= radius; dy++) {
+            int dx = (int) Math.sqrt(radius * radius - dy * dy);
+
+            context.fill(
+                    centerX - dx,
+                    centerY + dy,
+                    centerX + dx + 1,
+                    centerY + dy + 1,
+                    color
+            );
         }
     }
 
@@ -504,15 +436,11 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
 
         float chance = Math.max(
                 0.0f,
-                Math.min(
-                        90.0f,
-                        handler.getChanceTenths() / 10.0f
-                )
+                Math.min(90.0f, handler.getChanceTenths() / 10.0f)
         );
 
         float greenHalfAngle = chance * 1.8f;
 
-        // Внешнее кольцо колеса.
         for (int i = 0; i < 96; i++) {
             float angle = i * 3.75f;
 
@@ -532,81 +460,31 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
             int px = centerX + (int) (Math.cos(radians) * radius);
             int py = centerY + (int) (Math.sin(radians) * radius);
 
-            context.fill(
-                    px - 2,
-                    py - 2,
-                    px + 2,
-                    py + 2,
-                    color
-            );
+            context.fill(px - 2, py - 2, px + 2, py + 2, color);
         }
 
-        // Центральная часть.
-        context.fill(
-                centerX - 29,
-                centerY - 29,
-                centerX + 29,
-                centerY + 29,
-                0xFF101318
-        );
+        // Круглая центральная часть вместо квадратов.
+        drawFilledCircle(context, centerX, centerY, 29, 0xFF101318);
+        drawFilledCircle(context, centerX, centerY, 25, PANEL_LIGHT);
+        drawFilledCircle(context, centerX, centerY, 20, 0xFF1A2028);
 
-        context.fill(
-                centerX - 25,
-                centerY - 25,
-                centerX + 25,
-                centerY + 25,
-                PANEL_LIGHT
-        );
+        drawFilledCircle(context, centerX, centerY, 3, ACCENT);
 
-        context.fill(
-                centerX - 20,
-                centerY - 20,
-                centerX + 20,
-                centerY + 20,
-                0xFF1A2028
-        );
-
-        // Центральная точка.
-        context.fill(
-                centerX - 3,
-                centerY - 3,
-                centerX + 3,
-                centerY + 3,
-                ACCENT
-        );
-
-        // Указатель.
         double radians = Math.toRadians(pointerAngle);
 
         for (int distance = radius + 10; distance >= radius - 8; distance -= 2) {
             int px = centerX + (int) (Math.cos(radians) * distance);
             int py = centerY + (int) (Math.sin(radians) * distance);
 
-            context.fill(
-                    px - 2,
-                    py - 2,
-                    px + 2,
-                    py + 2,
-                    RED
-            );
+            context.fill(px - 2, py - 2, px + 2, py + 2, RED);
         }
 
         int tipX = centerX + (int) (Math.cos(radians) * (radius + 10));
         int tipY = centerY + (int) (Math.sin(radians) * (radius + 10));
 
-        context.fill(
-                tipX - 4,
-                tipY - 4,
-                tipX + 4,
-                tipY + 4,
-                RED
-        );
+        context.fill(tipX - 4, tipY - 4, tipX + 4, tipY + 4, RED);
 
-        String percent = String.format(
-                Locale.ROOT,
-                "%.1f%%",
-                chance
-        );
+        String percent = String.format(Locale.ROOT, "%.1f%%", chance);
 
         context.drawText(
                 textRenderer,
@@ -634,21 +512,8 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
             int right,
             int bottom
     ) {
-        context.fill(
-                left,
-                top,
-                right,
-                bottom,
-                PANEL
-        );
-
-        context.fill(
-                left,
-                top,
-                right,
-                top + 1,
-                0xFF343B47
-        );
+        context.fill(left, top, right, bottom, PANEL);
+        context.fill(left, top, right, top + 1, 0xFF343B47);
     }
 
     private void drawSlotFrame(
@@ -656,188 +521,68 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
             int left,
             int top
     ) {
-        context.fill(
-                left,
-                top,
-                left + 18,
-                top + 18,
-                0xFF101318
-        );
+        context.fill(left, top, left + 18, top + 18, 0xFF101318);
 
-        context.fill(
-                left,
-                top,
-                left + 18,
-                top + 1,
-                SLOT_BORDER
-        );
-
-        context.fill(
-                left,
-                top + 17,
-                left + 18,
-                top + 18,
-                SLOT_BORDER
-        );
-
-        context.fill(
-                left,
-                top,
-                left + 1,
-                top + 18,
-                SLOT_BORDER
-        );
-
-        context.fill(
-                left + 17,
-                top,
-                left + 18,
-                top + 18,
-                SLOT_BORDER
-        );
+        context.fill(left, top, left + 18, top + 1, SLOT_BORDER);
+        context.fill(left, top + 17, left + 18, top + 18, SLOT_BORDER);
+        context.fill(left, top, left + 1, top + 18, SLOT_BORDER);
+        context.fill(left + 17, top, left + 18, top + 18, SLOT_BORDER);
     }
 
+    // Рамки теперь берутся из реальных координат обработчика.
+    // Смещение -1 учитывает размер стандартного фона слота 18x18.
     private void drawInventorySlotFrames(DrawContext context) {
-        // Координаты визуальных рамок оставлены прежними.
-        for (int row = 0; row < 3; row++) {
-            for (int col = 0; col < 9; col++) {
-                drawSlotFrame(
-                        context,
-                        x + 149 + col * 18,
-                        y + 168 + row * 18
-                );
-            }
-        }
-
-        for (int col = 0; col < 9; col++) {
+        for (Slot slot : handler.slots) {
             drawSlotFrame(
                     context,
-                    x + 149 + col * 18,
-                    y + 226
+                    x + slot.x - 1,
+                    y + slot.y - 1
             );
         }
     }
 
     private void drawMainBackground(DrawContext context) {
-        // Верхняя панель исходного предмета.
+        drawPanel(context, x + 15, y + 15, x + 150, y + 135);
+        drawPanel(context, x + 155, y + 15, x + 275, y + 135);
+        drawPanel(context, x + 280, y + 15, x + 415, y + 135);
+
+        context.fill(x + 15, y + 15, x + 150, y + 18, ACCENT);
+        context.fill(x + 155, y + 15, x + 275, y + 18, ACCENT);
+        context.fill(x + 280, y + 15, x + 415, y + 18, ACCENT);
+
+        // Панель инвентаря расширена на всю ширину.
+        // Высота и положение по вертикали не изменены.
         drawPanel(
                 context,
                 x + 15,
-                y + 15,
-                x + 150,
-                y + 135
-        );
-
-        // Центральная панель колеса.
-        drawPanel(
-                context,
-                x + 155,
-                y + 15,
-                x + 275,
-                y + 135
-        );
-
-        // Верхняя панель целевого предмета.
-        drawPanel(
-                context,
-                x + 280,
-                y + 15,
-                x + 415,
-                y + 135
-        );
-
-        // Зелёные акцентные полосы.
-        context.fill(
-                x + 15,
-                y + 15,
-                x + 150,
-                y + 18,
-                ACCENT
-        );
-
-        context.fill(
-                x + 155,
-                y + 15,
-                x + 275,
-                y + 18,
-                ACCENT
-        );
-
-        context.fill(
-                x + 280,
-                y + 15,
-                x + 415,
-                y + 18,
-                ACCENT
-        );
-
-        // Нижняя панель инвентаря и множителей.
-        drawPanel(
-                context,
-                x + 140,
                 y + 150,
                 x + 415,
                 y + 250
         );
 
         context.fill(
-                x + 140,
+                x + 15,
                 y + 150,
                 x + 415,
                 y + 152,
                 0xFF343B47
         );
 
-        // Отдельная нижняя зона кнопки.
-        drawPanel(
-                context,
-                x + 15,
-                y + 250,
-                x + 415,
-                y + 284
-        );
+        drawPanel(context, x + 15, y + 250, x + 415, y + 284);
 
-        context.fill(
-                x + 15,
-                y + 250,
-                x + 415,
-                y + 252,
-                ACCENT
-        );
+        context.fill(x + 15, y + 250, x + 415, y + 252, ACCENT);
 
-        // Рамки предметов.
-        drawSlotFrame(context, x + 42, y + 67);
-        drawSlotFrame(context, x + 367, y + 67);
+        // Рамки всех слотов рисуются по физическим координатам.
+        drawInventorySlotFrames(context);
 
         drawChanceWheel(context);
-
-        drawInventorySlotFrames(context);
     }
 
     private void drawSelectorOverlay(DrawContext context) {
-        context.fill(
-                x,
-                y,
-                x + backgroundWidth,
-                y + backgroundHeight,
-                BACKGROUND
-        );
+        context.fill(x, y, x + backgroundWidth, y + backgroundHeight, BACKGROUND);
 
-        context.fill(
-                x + 12,
-                y + 12,
-                x + 420,
-                y + 280,
-                PANEL
-        );
-
-        context.fill(
-                x + 12,
-                y + 12,
-                x + 420,
-                y + 15,
-                ACCENT
-        );
+        context.fill(x + 12, y + 12, x + 420, y + 280, PANEL);
+        context.fill(x + 12, y + 12, x + 420, y + 15, ACCENT);
 
         context.drawText(
                 textRenderer,
@@ -858,10 +603,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         );
 
         int start = catalogPage * 20;
-        int end = Math.min(
-                start + 20,
-                filteredItems.size()
-        );
+        int end = Math.min(start + 20, filteredItems.size());
 
         for (int i = start; i < end; i++) {
             int index = i - start;
@@ -882,17 +624,11 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
 
             Item item = Registries.ITEM.get(filteredItems.get(i));
 
-            if (item == null) {
-                continue;
-            }
+            if (item == null) continue;
 
             ItemStack stack = item.getDefaultStack();
 
-            context.drawItem(
-                    stack,
-                    itemX + 5,
-                    itemY + 7
-            );
+            context.drawItem(stack, itemX + 5, itemY + 7);
 
             context.drawText(
                     textRenderer,
@@ -903,10 +639,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                     false
             );
 
-            int price = UpgradeScreenHandler.getItemValue(
-                    stack,
-                    pricingContext
-            );
+            int price = UpgradeScreenHandler.getItemValue(stack, pricingContext);
 
             context.drawText(
                     textRenderer,
@@ -949,10 +682,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
     }
 
     private String shorten(String value, int maxLength) {
-        if (value.length() <= maxLength) {
-            return value;
-        }
-
+        if (value.length() <= maxLength) return value;
         return value.substring(0, maxLength - 2) + "..";
     }
 
@@ -982,54 +712,20 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
             int mouseX,
             int mouseY
     ) {
-        if (selectorOpen) {
-            return;
-        }
+        if (selectorOpen) return;
 
-        context.drawText(
-                textRenderer,
-                "ULTIMATE UPGRADER",
-                18,
-                5,
-                WHITE,
-                false
-        );
+        context.drawText(textRenderer, "ULTIMATE UPGRADER", 18, 5, WHITE, false);
+        context.drawText(textRenderer, "UC", 392, 5, ACCENT, false);
 
-        context.drawText(
-                textRenderer,
-                "UC",
-                392,
-                5,
-                ACCENT,
-                false
-        );
-
-        context.drawText(
-                textRenderer,
-                "ИСХОДНЫЙ ПРЕДМЕТ",
-                20,
-                27,
-                MUTED,
-                false
-        );
-
-        context.drawText(
-                textRenderer,
-                "ЦЕЛЕВОЙ ПРЕДМЕТ",
-                300,
-                27,
-                MUTED,
-                false
-        );
+        context.drawText(textRenderer, "ИСХОДНЫЙ ПРЕДМЕТ", 20, 27, MUTED, false);
+        context.drawText(textRenderer, "ЦЕЛЕВОЙ ПРЕДМЕТ", 300, 27, MUTED, false);
 
         ItemStack input = handler.getSlot(0).getStack();
         ItemStack target = handler.getSlot(1).getStack();
 
         context.drawText(
                 textRenderer,
-                input.isEmpty()
-                        ? "Положи предмет"
-                        : shorten(input.getName().getString(), 18),
+                input.isEmpty() ? "Положи предмет" : shorten(input.getName().getString(), 18),
                 20,
                 90,
                 input.isEmpty() ? MUTED : WHITE,
@@ -1038,9 +734,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
 
         context.drawText(
                 textRenderer,
-                target.isEmpty()
-                        ? "Нажми, чтобы выбрать"
-                        : shorten(target.getName().getString(), 18),
+                target.isEmpty() ? "Нажми, чтобы выбрать" : shorten(target.getName().getString(), 18),
                 300,
                 90,
                 target.isEmpty() ? ACCENT : WHITE,
@@ -1048,76 +742,25 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         );
 
         if (!input.isEmpty()) {
-            int price = UpgradeScreenHandler.getItemValue(
-                    input,
-                    pricingContext
-            );
-
-            context.drawText(
-                    textRenderer,
-                    price + " UC",
-                    20,
-                    105,
-                    ACCENT,
-                    false
-            );
+            int price = UpgradeScreenHandler.getItemValue(input, pricingContext);
+            context.drawText(textRenderer, price + " UC", 20, 105, ACCENT, false);
         }
 
         if (!target.isEmpty()) {
-            int price = UpgradeScreenHandler.getItemValue(
-                    target,
-                    pricingContext
-            );
-
-            context.drawText(
-                    textRenderer,
-                    price + " UC",
-                    300,
-                    105,
-                    ACCENT,
-                    false
-            );
+            int price = UpgradeScreenHandler.getItemValue(target, pricingContext);
+            context.drawText(textRenderer, price + " UC", 300, 105, ACCENT, false);
         }
 
         if (handler.getRollId() > 0 && !spinning) {
             if (handler.getRollSuccess() == 1) {
-                context.drawText(
-                        textRenderer,
-                        "УСПЕХ!",
-                        195,
-                        126,
-                        ACCENT,
-                        false
-                );
+                context.drawText(textRenderer, "УСПЕХ!", 195, 126, ACCENT, false);
             } else {
-                context.drawText(
-                        textRenderer,
-                        "НЕУДАЧА",
-                        190,
-                        126,
-                        RED,
-                        false
-                );
+                context.drawText(textRenderer, "НЕУДАЧА", 190, 126, RED, false);
             }
         }
 
-        context.drawText(
-                textRenderer,
-                "ИНВЕНТАРЬ",
-                149,
-                145,
-                MUTED,
-                false
-        );
-
-        context.drawText(
-                textRenderer,
-                "МНОЖИТЕЛЬ",
-                322,
-                160,
-                MUTED,
-                false
-        );
+        context.drawText(textRenderer, "ИНВЕНТАРЬ", 25, 145, MUTED, false);
+        context.drawText(textRenderer, "МНОЖИТЕЛЬ", 322, 160, MUTED, false);
     }
 
     @Override
@@ -1126,9 +769,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
             int mouseX,
             int mouseY
     ) {
-        if (selectorOpen) {
-            return;
-        }
+        if (selectorOpen) return;
 
         for (Slot slot : handler.slots) {
             int slotX = x + slot.x;
@@ -1142,14 +783,9 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
 
                 ItemStack stack = slot.getStack();
 
-                List<Text> tooltip = new ArrayList<>(
-                        getTooltipFromItem(stack)
-                );
+                List<Text> tooltip = new ArrayList<>(getTooltipFromItem(stack));
 
-                int price = UpgradeScreenHandler.getItemValue(
-                        stack,
-                        pricingContext
-                );
+                int price = UpgradeScreenHandler.getItemValue(stack, pricingContext);
 
                 tooltip.add(
                         Text.literal("Стоимость: " + price + " UC")
@@ -1168,11 +804,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
             }
         }
 
-        super.drawMouseoverTooltip(
-                context,
-                mouseX,
-                mouseY
-        );
+        super.drawMouseoverTooltip(context, mouseX, mouseY);
     }
 
     @Override
@@ -1184,11 +816,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         if (selectorOpen) {
             if (button == 0) {
                 int start = catalogPage * 20;
-
-                int end = Math.min(
-                        start + 20,
-                        filteredItems.size()
-                );
+                int end = Math.min(start + 20, filteredItems.size());
 
                 for (int i = start; i < end; i++) {
                     int index = i - start;
@@ -1206,9 +834,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
 
                         int rawId = filteredItems.get(i);
 
-                        if (client != null
-                                && client.interactionManager != null) {
-
+                        if (client != null && client.interactionManager != null) {
                             client.interactionManager.clickButton(
                                     handler.syncId,
                                     1000 + rawId
@@ -1216,7 +842,6 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                         }
 
                         closeSelector();
-
                         return true;
                     }
                 }
@@ -1237,20 +862,11 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                 return true;
             }
 
-            if (previousButton.mouseClicked(mouseX, mouseY, button)) {
-                return true;
-            }
-
-            if (nextButton.mouseClicked(mouseX, mouseY, button)) {
-                return true;
-            }
-
-            if (closeButton.mouseClicked(mouseX, mouseY, button)) {
-                return true;
-            }
+            if (previousButton.mouseClicked(mouseX, mouseY, button)) return true;
+            if (nextButton.mouseClicked(mouseX, mouseY, button)) return true;
+            if (closeButton.mouseClicked(mouseX, mouseY, button)) return true;
 
             setFocused(null);
-
             return true;
         }
 
@@ -1262,26 +878,16 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                     && mouseX <= slotX + 18
                     && mouseY >= slotY
                     && mouseY <= slotY + 18) {
-
                 openSelector();
-
                 return true;
             }
         }
 
-        return super.mouseClicked(
-                mouseX,
-                mouseY,
-                button
-        );
+        return super.mouseClicked(mouseX, mouseY, button);
     }
 
     @Override
-    public boolean keyPressed(
-            int keyCode,
-            int scanCode,
-            int modifiers
-    ) {
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (selectorOpen) {
             if (keyCode == 256) {
                 closeSelector();
@@ -1291,55 +897,27 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
             Element focused = getFocused();
 
             if (focused == searchField) {
-                boolean handled = searchField.keyPressed(
-                        keyCode,
-                        scanCode,
-                        modifiers
-                );
-
-                if (handled) {
-                    updateCatalog();
-                }
-
+                boolean handled = searchField.keyPressed(keyCode, scanCode, modifiers);
+                if (handled) updateCatalog();
                 return true;
             }
 
             if (focused == minPriceField) {
-                boolean handled = minPriceField.keyPressed(
-                        keyCode,
-                        scanCode,
-                        modifiers
-                );
-
-                if (handled) {
-                    updateCatalog();
-                }
-
+                boolean handled = minPriceField.keyPressed(keyCode, scanCode, modifiers);
+                if (handled) updateCatalog();
                 return true;
             }
 
             if (focused == maxPriceField) {
-                boolean handled = maxPriceField.keyPressed(
-                        keyCode,
-                        scanCode,
-                        modifiers
-                );
-
-                if (handled) {
-                    updateCatalog();
-                }
-
+                boolean handled = maxPriceField.keyPressed(keyCode, scanCode, modifiers);
+                if (handled) updateCatalog();
                 return true;
             }
 
             return true;
         }
 
-        return super.keyPressed(
-                keyCode,
-                scanCode,
-                modifiers
-        );
+        return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     @Override
@@ -1348,51 +926,27 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
             Element focused = getFocused();
 
             if (focused == searchField) {
-                boolean handled = searchField.charTyped(
-                        chr,
-                        modifiers
-                );
-
-                if (handled) {
-                    updateCatalog();
-                }
-
+                boolean handled = searchField.charTyped(chr, modifiers);
+                if (handled) updateCatalog();
                 return true;
             }
 
             if (focused == minPriceField) {
-                boolean handled = minPriceField.charTyped(
-                        chr,
-                        modifiers
-                );
-
-                if (handled) {
-                    updateCatalog();
-                }
-
+                boolean handled = minPriceField.charTyped(chr, modifiers);
+                if (handled) updateCatalog();
                 return true;
             }
 
             if (focused == maxPriceField) {
-                boolean handled = maxPriceField.charTyped(
-                        chr,
-                        modifiers
-                );
-
-                if (handled) {
-                    updateCatalog();
-                }
-
+                boolean handled = maxPriceField.charTyped(chr, modifiers);
+                if (handled) updateCatalog();
                 return true;
             }
 
             return true;
         }
 
-        return super.charTyped(
-                chr,
-                modifiers
-        );
+        return super.charTyped(chr, modifiers);
     }
 
     @Override
@@ -1405,29 +959,17 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
             if (amount < 0) {
                 catalogPage = Math.min(
                         catalogPage + 1,
-                        Math.max(
-                                0,
-                                (filteredItems.size() - 1) / 20
-                        )
+                        Math.max(0, (filteredItems.size() - 1) / 20)
                 );
-
             } else if (amount > 0) {
-                catalogPage = Math.max(
-                        0,
-                        catalogPage - 1
-                );
+                catalogPage = Math.max(0, catalogPage - 1);
             }
 
             updateCatalog();
-
             return true;
         }
 
-        return super.mouseScrolled(
-                mouseX,
-                mouseY,
-                amount
-        );
+        return super.mouseScrolled(mouseX, mouseY, amount);
     }
 
     @Override
@@ -1441,50 +983,15 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
 
         if (selectorOpen) {
             renderBackground(context);
-
             drawSelectorOverlay(context);
 
-            searchField.render(
-                    context,
-                    mouseX,
-                    mouseY,
-                    delta
-            );
+            searchField.render(context, mouseX, mouseY, delta);
+            minPriceField.render(context, mouseX, mouseY, delta);
+            maxPriceField.render(context, mouseX, mouseY, delta);
 
-            minPriceField.render(
-                    context,
-                    mouseX,
-                    mouseY,
-                    delta
-            );
-
-            maxPriceField.render(
-                    context,
-                    mouseX,
-                    mouseY,
-                    delta
-            );
-
-            previousButton.render(
-                    context,
-                    mouseX,
-                    mouseY,
-                    delta
-            );
-
-            nextButton.render(
-                    context,
-                    mouseX,
-                    mouseY,
-                    delta
-            );
-
-            closeButton.render(
-                    context,
-                    mouseX,
-                    mouseY,
-                    delta
-            );
+            previousButton.render(context, mouseX, mouseY, delta);
+            nextButton.render(context, mouseX, mouseY, delta);
+            closeButton.render(context, mouseX, mouseY, delta);
 
             return;
         }
@@ -1498,12 +1005,6 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         }
 
         renderBackground(context);
-
-        super.render(
-                context,
-                mouseX,
-                mouseY,
-                delta
-        );
+        super.render(context, mouseX, mouseY, delta);
     }
 }
