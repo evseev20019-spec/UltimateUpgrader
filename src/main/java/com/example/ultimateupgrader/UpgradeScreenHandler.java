@@ -68,16 +68,16 @@ public class UpgradeScreenHandler extends ScreenHandler {
 
         upgradeInventory = new SimpleInventory(2);
 
-        // Исходный предмет.
-        addSlot(new Slot(upgradeInventory, 0, 42, 67) {
+        // Исходный предмет — центр левой верхней панели.
+        addSlot(new Slot(upgradeInventory, 0, 74, 59) {
             @Override
             public boolean canInsert(ItemStack stack) {
                 return !stack.isEmpty() && isAllowedItem(stack);
             }
         });
 
-        // Целевой предмет.
-        addSlot(new Slot(upgradeInventory, 1, 367, 67) {
+        // Целевой предмет — центр правой верхней панели.
+        addSlot(new Slot(upgradeInventory, 1, 339, 59) {
             @Override
             public boolean canInsert(ItemStack stack) {
                 return false;
@@ -506,7 +506,6 @@ public class UpgradeScreenHandler extends ScreenHandler {
             return true;
         }
 
-        // Кнопки множителей: 1.5x, 2x, 3x, 4x, 8x.
         if (id >= MULTIPLIER_BUTTON_BASE
                 && id < MULTIPLIER_BUTTON_BASE + MULTIPLIERS.length) {
             selectTargetByMultiplier(
@@ -516,7 +515,6 @@ public class UpgradeScreenHandler extends ScreenHandler {
             return true;
         }
 
-        // Ручной выбор предмета из каталога.
         if (id >= SELECT_ITEM_BUTTON_BASE) {
             int rawId = id - SELECT_ITEM_BUTTON_BASE;
 
