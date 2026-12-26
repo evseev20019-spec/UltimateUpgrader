@@ -1,3 +1,4 @@
+
 package com.example.ultimateupgrader;
 
 import net.minecraft.client.gui.DrawContext;
@@ -212,7 +213,6 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                         int valueCode;
 
                         if (current.percent) {
-                            // Процент теперь означает желаемый шанс.
                             valueCode =
                                     UpgradeScreenHandler.CUSTOM_PERCENT_FLAG
                                             + (int) Math.round(
@@ -220,7 +220,6 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                                                             * UpgradeScreenHandler.CUSTOM_MULTIPLIER_SCALE
                                             );
                         } else {
-                            // Обычный множитель стоимости.
                             valueCode = (int) Math.round(
                                     current.value
                                             * UpgradeScreenHandler.CUSTOM_MULTIPLIER_SCALE
@@ -881,10 +880,11 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         double perpendicularX = -directionY;
         double perpendicularY = directionX;
 
-        // Наконечник заходит в колесо на четверть радиуса.
-        int tipDistance = radius - Math.max(2, radius / 4);
+        // Кончик заходит внутрь колеса на 1/10 радиуса.
+        int tipDistance = radius - Math.max(1, radius / 10);
+
         int neckDistance = radius + 2;
-        int baseDistance = radius + 12;
+        int baseDistance = radius + 14;
 
         int tipX = centerX + (int) Math.round(directionX * tipDistance);
         int tipY = centerY + (int) Math.round(directionY * tipDistance);
@@ -1044,9 +1044,9 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
     }
 
     private void drawChanceWheel(DrawContext context) {
-        int centerX = x + 214;
+        int centerX = x + 215;
         int centerY = y + 75;
-        int radius = 34;
+        int radius = 53;
 
         float chance = Math.max(
                 0.0f,
@@ -1058,18 +1058,42 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
 
         float greenHalfAngle = chance * 1.8f;
 
-        drawRing(context, centerX, centerY, radius,
-                7, 0xFF0B0D11, chance, greenHalfAngle);
+        drawRing(
+                context,
+                centerX,
+                centerY,
+                radius,
+                9,
+                0xFF0B0D11,
+                chance,
+                greenHalfAngle
+        );
 
-        drawRing(context, centerX, centerY, radius - 1,
-                5, 0xFF555F6D, chance, greenHalfAngle);
+        drawRing(
+                context,
+                centerX,
+                centerY,
+                radius - 1,
+                6,
+                0xFF555F6D,
+                chance,
+                greenHalfAngle
+        );
 
-        drawRing(context, centerX, centerY, radius - 7,
-                2, 0xFF303844, chance, greenHalfAngle);
+        drawRing(
+                context,
+                centerX,
+                centerY,
+                radius - 9,
+                3,
+                0xFF303844,
+                chance,
+                greenHalfAngle
+        );
 
-        drawCircle(context, centerX, centerY, 25, 0xFF101318);
-        drawCircle(context, centerX, centerY, 21, PANEL_LIGHT);
-        drawCircle(context, centerX, centerY, 17, 0xFF1A2028);
+        drawCircle(context, centerX, centerY, 39, 0xFF101318);
+        drawCircle(context, centerX, centerY, 34, PANEL_LIGHT);
+        drawCircle(context, centerX, centerY, 29, 0xFF1A2028);
 
         drawWheelPointer(context, centerX, centerY, radius);
 
