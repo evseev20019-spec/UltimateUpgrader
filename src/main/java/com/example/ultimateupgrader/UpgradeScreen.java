@@ -879,7 +879,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         double perpendicularX = -directionY;
         double perpendicularY = directionX;
 
-        // Наконечник заходит на колесо ровно на 1/12 радиуса.
+        // Прежняя длина стрелки; наконечник заходит на 1/12 радиуса.
         int tipDistance = radius - radius / 12;
         int neckDistance = radius + 2;
         int baseDistance = radius + 12;
@@ -1044,7 +1044,9 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
     private void drawChanceWheel(DrawContext context) {
         int centerX = x + 214;
         int centerY = y + 75;
-        int radius = 34;
+
+        // Возвращён прежний радиус колеса.
+        int radius = 53;
 
         float chance = Math.max(
                 0.0f,
@@ -1111,7 +1113,6 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
             color = MUTED;
         }
 
-        // Надпись расположена внутри круга, непосредственно под процентом.
         context.drawText(
                 textRenderer,
                 status,
