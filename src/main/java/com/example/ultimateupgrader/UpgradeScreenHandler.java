@@ -33,6 +33,8 @@ public class UpgradeScreenHandler extends ScreenHandler {
     public static final int SELECT_ITEM_QUANTITY_BUTTON_BASE = 1_000_000;
     public static final int SELECT_ITEM_QUANTITY_MULTIPLIER = 65_536;
 
+    public static final int FINISH_ROLL_BUTTON_ID = Integer.MAX_VALUE;
+
     private static final int MULTIPLIER_BUTTON_BASE = 1;
 
     private static final double[] MULTIPLIERS = {
@@ -44,7 +46,10 @@ public class UpgradeScreenHandler extends ScreenHandler {
     private static final List<Item> CATALOG = buildCatalog();
 
     private final Inventory upgradeInventory;
-    private final PropertyDelegate properties = new ArrayPropertyDelegate(3);
+    private final PropertyDelegate properties = new ArrayPropertyDelegate(4);
+
+    private ItemStack pendingReward = ItemStack.EMPTY;
+    private boolean pendingRoll = false;
 
     public static final class PricingContext {
         private final World world;
@@ -88,7 +93,7 @@ public class UpgradeScreenHandler extends ScreenHandler {
             }
         });
 
-        // Основной инвентарь: координаты сохранены.
+        // Основной инвентарь: физические координаты не изменены.
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
                 addSlot(new Slot(
@@ -100,7 +105,7 @@ public class UpgradeScreenHandler extends ScreenHandler {
             }
         }
 
-        // Хотбар: координаты сохранены.
+        // Хотбар: физические координаты не изменены.
         for (int col = 0; col < 9; col++) {
             addSlot(new Slot(
                     playerInventory,
@@ -119,6 +124,10 @@ public class UpgradeScreenHandler extends ScreenHandler {
 
     public static double[] getMultipliers() {
         return MULTIPLIERS.clone();
+    }
+
+    public boolean isRollPending() {
+        return properties.get(3) == 1;
     }
 
     public static boolean isAllowedItem(ItemStack stack) {
@@ -513,6 +522,17 @@ public class UpgradeScreenHandler extends ScreenHandler {
 
     @Override
     public boolean onButtonClick(PlayerEntity player, int id) {
+        if (id == FINISH_ROLL_BUTTON_ID) {
+            if (!player.getWorld().isClient) {
+                completePendingRoll(player);
+            }
+            return true;
+        }
+
+        if (pendingRoll || isRollPending()) {
+            return false;
+        }
+
         if (id == 0) {
             performUpgrade(player);
             return true;
@@ -548,13 +568,15 @@ public class UpgradeScreenHandler extends ScreenHandler {
                 return false;
             }
 
-            upgradeInventory.setStack(
-                    1,
-                    new ItemStack(selected, quantity)
-            );
+            if (!player.getWorld().isClient) {
+                upgradeInventory.setStack(
+                        1,
+                        new ItemStack(selected, quantity)
+                );
 
-            updateChanceProperty(player.getWorld());
-            sendContentUpdates();
+                updateChanceProperty(player.getWorld());
+                sendContentUpdates();
+            }
 
             return true;
         }
@@ -566,7 +588,7 @@ public class UpgradeScreenHandler extends ScreenHandler {
             PlayerEntity player,
             double multiplier
     ) {
-        if (player.getWorld().isClient) {
+        if (player.getWorld().isClient || pendingRoll) {
             return;
         }
 
@@ -576,10 +598,9 @@ public class UpgradeScreenHandler extends ScreenHandler {
             return;
         }
 
-        int sourceValue = getItemValue(
-                source,
-                createPricingContext(player.getWorld())
-        );
+        PricingContext pricing = createPricingContext(player.getWorld());
+
+        int sourceValue = getItemValue(source, pricing);
 
         if (sourceValue <= 0) {
             return;
@@ -588,8 +609,6 @@ public class UpgradeScreenHandler extends ScreenHandler {
         double desiredValue = sourceValue * multiplier;
         double minimumValue = desiredValue * (1.0 - MULTIPLIER_PRICE_TOLERANCE);
         double maximumValue = desiredValue * (1.0 + MULTIPLIER_PRICE_TOLERANCE);
-
-        PricingContext pricing = createPricingContext(player.getWorld());
 
         Item bestItem = null;
         double bestDifference = Double.MAX_VALUE;
@@ -635,7 +654,7 @@ public class UpgradeScreenHandler extends ScreenHandler {
     }
 
     private void performUpgrade(PlayerEntity player) {
-        if (player.getWorld().isClient) {
+        if (player.getWorld().isClient || pendingRoll) {
             return;
         }
 
@@ -663,26 +682,40 @@ public class UpgradeScreenHandler extends ScreenHandler {
 
         boolean success = player.getRandom().nextDouble() * 100.0 < chance;
 
-        // Шанс рассчитывается по стоимости всего исходного стека,
-        // поэтому весь исходный стек расходуется за одну попытку.
+        // Списываем исходный стек, как и раньше.
         upgradeInventory.setStack(0, ItemStack.EMPTY);
 
-        if (success) {
-            ItemStack reward = target.copy();
+        // Награда сохраняется на сервере и пока не выдаётся.
+        pendingReward = success ? target.copy() : ItemStack.EMPTY;
+        pendingRoll = true;
 
-            // В target уже хранится выбранное в каталоге количество.
-            // insertStack помещает предметы в инвентарь, а остаток выбрасывается.
+        properties.set(0, (int) Math.round(chance * 10.0));
+        properties.set(1, success ? 1 : 0);
+        properties.set(2, properties.get(2) + 1);
+        properties.set(3, 1);
+
+        upgradeInventory.markDirty();
+        sendContentUpdates();
+    }
+
+    private void completePendingRoll(PlayerEntity player) {
+        if (!pendingRoll) {
+            return;
+        }
+
+        pendingRoll = false;
+        properties.set(3, 0);
+
+        if (!pendingReward.isEmpty()) {
+            ItemStack reward = pendingReward.copy();
+            pendingReward = ItemStack.EMPTY;
+
             if (!player.getInventory().insertStack(reward)
                     && !reward.isEmpty()) {
                 player.dropItem(reward, false);
             }
         }
 
-        properties.set(0, (int) Math.round(chance * 10.0));
-        properties.set(1, success ? 1 : 0);
-        properties.set(2, properties.get(2) + 1);
-
-        upgradeInventory.markDirty();
         sendContentUpdates();
     }
 
@@ -706,6 +739,10 @@ public class UpgradeScreenHandler extends ScreenHandler {
             SlotActionType actionType,
             PlayerEntity player
     ) {
+        if (pendingRoll || isRollPending()) {
+            return;
+        }
+
         super.onSlotClick(slotIndex, button, actionType, player);
         updateChanceProperty(player.getWorld());
         sendContentUpdates();
@@ -713,7 +750,8 @@ public class UpgradeScreenHandler extends ScreenHandler {
 
     @Override
     public ItemStack quickMove(PlayerEntity player, int index) {
-        if (index < 0 || index >= slots.size() || index == 1) {
+        if (pendingRoll || isRollPending()
+                || index < 0 || index >= slots.size() || index == 1) {
             return ItemStack.EMPTY;
         }
 
@@ -759,9 +797,11 @@ public class UpgradeScreenHandler extends ScreenHandler {
 
     @Override
     public void onClosed(PlayerEntity player) {
-        super.onClosed(player);
-
         if (!player.getWorld().isClient) {
+            // Если игрок закрыл меню во время прокрутки,
+            // завершаем результат, чтобы выигрыш не потерялся.
+            completePendingRoll(player);
+
             ItemStack input = upgradeInventory.removeStack(0);
 
             if (!input.isEmpty()) {
@@ -770,5 +810,7 @@ public class UpgradeScreenHandler extends ScreenHandler {
 
             upgradeInventory.removeStack(1);
         }
+
+        super.onClosed(player);
     }
 }
