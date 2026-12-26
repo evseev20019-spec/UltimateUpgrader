@@ -142,7 +142,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         double[] multipliers = UpgradeScreenHandler.getMultipliers();
 
         int startX = 322;
-        int startY = 178;
+        int startY = 168;
         int buttonWidth = 43;
         int buttonHeight = 20;
         int horizontalGap = 5;
@@ -558,9 +558,10 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         double perpendicularX = -directionY;
         double perpendicularY = directionX;
 
-        int baseDistance = radius + 6;
-        int neckDistance = radius - 5;
-        int tipDistance = radius - 12;
+        // Стрелка стала компактнее, её форма и стиль сохранены.
+        int baseDistance = radius + 3;
+        int neckDistance = radius - 4;
+        int tipDistance = radius - 9;
 
         int tipX = centerX + (int) (directionX * tipDistance);
         int tipY = centerY + (int) (directionY * tipDistance);
@@ -571,7 +572,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         int baseX = centerX + (int) (directionX * baseDistance);
         int baseY = centerY + (int) (directionY * baseDistance);
 
-        int halfWidth = 3;
+        int halfWidth = 2;
 
         int leftBaseX = baseX + (int) (perpendicularX * halfWidth);
         int leftBaseY = baseY + (int) (perpendicularY * halfWidth);
@@ -579,11 +580,11 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         int rightBaseX = baseX - (int) (perpendicularX * halfWidth);
         int rightBaseY = baseY - (int) (perpendicularY * halfWidth);
 
-        int leftHeadX = neckX + (int) (perpendicularX * 5);
-        int leftHeadY = neckY + (int) (perpendicularY * 5);
+        int leftHeadX = neckX + (int) (perpendicularX * 4);
+        int leftHeadY = neckY + (int) (perpendicularY * 4);
 
-        int rightHeadX = neckX - (int) (perpendicularX * 5);
-        int rightHeadY = neckY - (int) (perpendicularY * 5);
+        int rightHeadX = neckX - (int) (perpendicularX * 4);
+        int rightHeadY = neckY - (int) (perpendicularY * 4);
 
         drawPointerLine(
                 context,
@@ -591,7 +592,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                 baseY + 1,
                 neckX + 1,
                 neckY + 1,
-                4,
+                3,
                 0xFF080A0D
         );
 
@@ -601,7 +602,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                 baseY,
                 neckX,
                 neckY,
-                5,
+                4,
                 0xFF111318
         );
 
@@ -621,7 +622,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                 leftHeadY,
                 tipX,
                 tipY,
-                5,
+                4,
                 0xFF111318
         );
 
@@ -631,7 +632,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                 rightHeadY,
                 tipX,
                 tipY,
-                5,
+                4,
                 0xFF111318
         );
 
@@ -641,7 +642,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                 leftHeadY,
                 tipX,
                 tipY,
-                3,
+                2,
                 RED
         );
 
@@ -651,7 +652,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                 rightHeadY,
                 tipX,
                 tipY,
-                3,
+                2,
                 0xFFFF8585
         );
 
@@ -661,7 +662,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                 leftHeadY,
                 rightHeadX,
                 rightHeadY,
-                3,
+                2,
                 RED
         );
     }
@@ -790,13 +791,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                 0xFF1A2028
         );
 
-        drawCircle(
-                context,
-                centerX,
-                centerY,
-                3,
-                ACCENT
-        );
+        // Центральная лаймовая точка убрана.
 
         drawWheelPointer(
                 context,
@@ -820,11 +815,12 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                 false
         );
 
+        // Подняли надпись, чтобы она не пересекалась с результатом.
         context.drawText(
                 textRenderer,
                 "ШАНС УСПЕХА",
                 centerX - textRenderer.getWidth("ШАНС УСПЕХА") / 2,
-                y + 119,
+                y + 108,
                 MUTED,
                 false
         );
@@ -1005,24 +1001,41 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                 ACCENT
         );
 
+        // Панель инвентаря расширена вверх, чтобы заголовок находился внутри неё.
+        // Центр панели совпадает с центром сетки инвентаря.
         drawPanel(
                 context,
-                x + 145,
-                y + 164,
-                x + 313,
+                x + 146,
+                y + 140,
+                x + 314,
+                y + 244
+        );
+
+        // Отдельная верхняя линия панели инвентаря.
+        context.fill(
+                x + 146,
+                y + 140,
+                x + 314,
+                y + 141,
+                0xFF343B47
+        );
+
+        // Отдельная панель множителей.
+        drawPanel(
+                context,
+                x + 318,
+                y + 140,
+                x + 415,
                 y + 244
         );
 
         context.fill(
-                x + 145,
-                y + 164,
-                x + 313,
-                y + 165,
+                x + 318,
+                y + 140,
+                x + 415,
+                y + 141,
                 0xFF343B47
         );
-
-        // Отдельная нижняя панель за кнопкой АПГРЕЙД удалена.
-        // Сама кнопка остаётся на прежнем месте.
 
         drawChanceWheel(context);
         drawAllSlotFrames(context);
@@ -1327,20 +1340,22 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
             }
         }
 
+        // Заголовок инвентаря теперь расположен внутри его панели.
         context.drawText(
                 textRenderer,
                 "ИНВЕНТАРЬ",
+                230 - textRenderer.getWidth("ИНВЕНТАРЬ") / 2,
                 149,
-                145,
                 MUTED,
                 false
         );
 
+        // Заголовок множителей совпадает с заголовком инвентаря по высоте.
         context.drawText(
                 textRenderer,
                 "МНОЖИТЕЛЬ",
-                322,
-                160,
+                366 - textRenderer.getWidth("МНОЖИТЕЛЬ") / 2,
+                149,
                 MUTED,
                 false
         );
@@ -1491,7 +1506,6 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
             return true;
         }
 
-        // Целевой слот больше не открывает каталог по клику.
         // Каталог открывается исключительно кнопкой с лупой.
         return super.mouseClicked(
                 mouseX,
