@@ -879,7 +879,6 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         double perpendicularX = -directionY;
         double perpendicularY = directionX;
 
-        // Прежняя длина стрелки; наконечник заходит на 1/12 радиуса.
         int tipDistance = radius - radius / 12;
         int neckDistance = radius + 2;
         int baseDistance = radius + 12;
@@ -1045,7 +1044,6 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         int centerX = x + 214;
         int centerY = y + 75;
 
-        // Возвращён прежний радиус колеса.
         int radius = 53;
 
         float chance = Math.max(
@@ -1067,9 +1065,10 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         drawRing(context, centerX, centerY, radius - 7,
                 2, 0xFF303844, chance, greenHalfAngle);
 
-        drawCircle(context, centerX, centerY, 25, 0xFF101318);
-        drawCircle(context, centerX, centerY, 21, PANEL_LIGHT);
-        drawCircle(context, centerX, centerY, 17, 0xFF1A2028);
+        // Внутренние круги увеличены и подведены ближе к внешнему кольцу.
+        drawCircle(context, centerX, centerY, 42, 0xFF101318);
+        drawCircle(context, centerX, centerY, 38, PANEL_LIGHT);
+        drawCircle(context, centerX, centerY, 34, 0xFF1A2028);
 
         drawWheelPointer(context, centerX, centerY, radius);
 
