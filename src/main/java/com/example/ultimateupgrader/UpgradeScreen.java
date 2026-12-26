@@ -44,6 +44,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
 
     private boolean selectorOpen = false;
     private boolean spinning = false;
+    private boolean finishSent = false;
 
     private TextFieldWidget searchField;
     private TextFieldWidget minPriceField;
@@ -107,7 +108,8 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         upgradeButton = ButtonWidget.builder(
                 Text.literal("АПГРЕЙД"),
                 button -> {
-                    if (client != null && client.interactionManager != null) {
+                    if (client != null && client.interactionManager != null
+                            && !handler.isRollPending()) {
                         client.interactionManager.clickButton(
                                 handler.syncId,
                                 0
@@ -127,7 +129,11 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
     private void createSearchButton() {
         searchButton = ButtonWidget.builder(
                 Text.literal("🔍"),
-                button -> openSelector()
+                button -> {
+                    if (!handler.isRollPending()) {
+                        openSelector();
+                    }
+                }
         ).dimensions(
                 x + 386,
                 y + 107,
@@ -167,7 +173,8 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                     Text.literal(label),
                     widget -> {
                         if (client != null
-                                && client.interactionManager != null) {
+                                && client.interactionManager != null
+                                && !handler.isRollPending()) {
 
                             client.interactionManager.clickButton(
                                     handler.syncId,
@@ -324,6 +331,10 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
     }
 
     private void openSelector() {
+        if (handler.isRollPending()) {
+            return;
+        }
+
         selectorOpen = true;
         catalogPage = 0;
 
@@ -413,9 +424,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
             }
 
             return Registries.ITEM.getId(firstItem).toString()
-                    .compareTo(
-                            Registries.ITEM.getId(secondItem).toString()
-                    );
+                    .compareTo(Registries.ITEM.getId(secondItem).toString());
         });
 
         int maxPage = Math.max(
@@ -505,6 +514,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
 
         animationStartTime = Util.getMeasuringTimeMs();
 
+        finishSent = false;
         spinning = true;
     }
 
@@ -541,6 +551,19 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         if (progress >= 1.0f) {
             pointerAngle = normalizeAngle(pointerAngle);
             spinning = false;
+
+            // Сервер выдаёт выигрыш только после этого сигнала.
+            if (!finishSent
+                    && client != null
+                    && client.interactionManager != null) {
+
+                finishSent = true;
+
+                client.interactionManager.clickButton(
+                        handler.syncId,
+                        UpgradeScreenHandler.FINISH_ROLL_BUTTON_ID
+                );
+            }
         }
     }
 
@@ -558,44 +581,47 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         double perpendicularX = -directionY;
         double perpendicularY = directionX;
 
-        // Стрелка стала компактнее, её форма и стиль сохранены.
-        int baseDistance = radius + 3;
-        int neckDistance = radius - 4;
-        int tipDistance = radius - 9;
+        /*
+         * Стрелка находится снаружи колеса.
+         * Её кончик заходит внутрь примерно на четверть радиуса.
+         */
+        int tipDistance = radius - radius / 4;
+        int neckDistance = radius + 1;
+        int baseDistance = radius + 13;
 
-        int tipX = centerX + (int) (directionX * tipDistance);
-        int tipY = centerY + (int) (directionY * tipDistance);
+        int tipX = centerX + (int) Math.round(directionX * tipDistance);
+        int tipY = centerY + (int) Math.round(directionY * tipDistance);
 
-        int neckX = centerX + (int) (directionX * neckDistance);
-        int neckY = centerY + (int) (directionY * neckDistance);
+        int neckX = centerX + (int) Math.round(directionX * neckDistance);
+        int neckY = centerY + (int) Math.round(directionY * neckDistance);
 
-        int baseX = centerX + (int) (directionX * baseDistance);
-        int baseY = centerY + (int) (directionY * baseDistance);
+        int baseX = centerX + (int) Math.round(directionX * baseDistance);
+        int baseY = centerY + (int) Math.round(directionY * baseDistance);
 
-        int halfWidth = 2;
+        int leftBaseX = baseX + (int) Math.round(perpendicularX * 2);
+        int leftBaseY = baseY + (int) Math.round(perpendicularY * 2);
 
-        int leftBaseX = baseX + (int) (perpendicularX * halfWidth);
-        int leftBaseY = baseY + (int) (perpendicularY * halfWidth);
+        int rightBaseX = baseX - (int) Math.round(perpendicularX * 2);
+        int rightBaseY = baseY - (int) Math.round(perpendicularY * 2);
 
-        int rightBaseX = baseX - (int) (perpendicularX * halfWidth);
-        int rightBaseY = baseY - (int) (perpendicularY * halfWidth);
+        int leftHeadX = neckX + (int) Math.round(perpendicularX * 4);
+        int leftHeadY = neckY + (int) Math.round(perpendicularY * 4);
 
-        int leftHeadX = neckX + (int) (perpendicularX * 4);
-        int leftHeadY = neckY + (int) (perpendicularY * 4);
+        int rightHeadX = neckX - (int) Math.round(perpendicularX * 4);
+        int rightHeadY = neckY - (int) Math.round(perpendicularY * 4);
 
-        int rightHeadX = neckX - (int) (perpendicularX * 4);
-        int rightHeadY = neckY - (int) (perpendicularY * 4);
-
+        // Тень корпуса.
         drawPointerLine(
                 context,
                 baseX + 1,
                 baseY + 1,
                 neckX + 1,
                 neckY + 1,
-                3,
+                4,
                 0xFF080A0D
         );
 
+        // Контур корпуса.
         drawPointerLine(
                 context,
                 baseX,
@@ -606,6 +632,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                 0xFF111318
         );
 
+        // Красный корпус.
         drawPointerLine(
                 context,
                 baseX,
@@ -616,13 +643,14 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                 RED
         );
 
+        // Контур наконечника.
         drawPointerLine(
                 context,
                 leftHeadX,
                 leftHeadY,
                 tipX,
                 tipY,
-                4,
+                5,
                 0xFF111318
         );
 
@@ -632,10 +660,11 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                 rightHeadY,
                 tipX,
                 tipY,
-                4,
+                5,
                 0xFF111318
         );
 
+        // Сам наконечник.
         drawPointerLine(
                 context,
                 leftHeadX,
@@ -664,6 +693,17 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                 rightHeadY,
                 2,
                 RED
+        );
+
+        // Небольшое основание стрелки.
+        drawPointerLine(
+                context,
+                leftBaseX,
+                leftBaseY,
+                rightBaseX,
+                rightBaseY,
+                2,
+                0xFF111318
         );
     }
 
@@ -791,8 +831,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                 0xFF1A2028
         );
 
-        // Центральная лаймовая точка убрана.
-
+        // Стрелка рисуется поверх обода и частично заходит внутрь колеса.
         drawWheelPointer(
                 context,
                 centerX,
@@ -815,7 +854,6 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                 false
         );
 
-        // Подняли надпись, чтобы она не пересекалась с результатом.
         context.drawText(
                 textRenderer,
                 "ШАНС УСПЕХА",
@@ -826,6 +864,11 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         );
     }
 
+    /*
+     * Оптимизированная отрисовка кольца:
+     * вместо сотен углов с отдельными маленькими fill
+     * каждый ряд рисуется цельными горизонтальными отрезками.
+     */
     private void drawRing(
             DrawContext context,
             int centerX,
@@ -836,37 +879,77 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
             float chance,
             float greenHalfAngle
     ) {
-        int segments = 360;
+        int outerRadius = radius;
+        int innerRadius = Math.max(0, radius - thickness);
 
-        for (int i = 0; i < segments; i++) {
-            float angle = i;
+        int outerRadiusSquared = outerRadius * outerRadius;
+        int innerRadiusSquared = innerRadius * innerRadius;
 
-            float distance = Math.abs(
-                    normalizeAngle(angle - 90.0f + 180.0f) - 180.0f
-            );
+        for (int dy = -outerRadius; dy <= outerRadius; dy++) {
+            int runStart = Integer.MIN_VALUE;
+            int runColor = 0;
 
-            boolean successSector = chance > 0.0f
-                    && distance <= greenHalfAngle;
+            for (int dx = -outerRadius; dx <= outerRadius; dx++) {
+                int distanceSquared = dx * dx + dy * dy;
 
-            int color = successSector
-                    ? WHITE
-                    : baseColor;
+                boolean insideRing =
+                        distanceSquared <= outerRadiusSquared
+                                && distanceSquared >= innerRadiusSquared;
 
-            double radians = Math.toRadians(angle);
+                if (!insideRing) {
+                    if (runStart != Integer.MIN_VALUE) {
+                        context.fill(
+                                centerX + runStart,
+                                centerY + dy,
+                                centerX + dx,
+                                centerY + dy + 1,
+                                runColor
+                        );
 
-            int outerRadius = radius;
-            int innerRadius = radius - thickness;
+                        runStart = Integer.MIN_VALUE;
+                    }
 
-            for (int r = innerRadius; r <= outerRadius; r++) {
-                int px = centerX + (int) (Math.cos(radians) * r);
-                int py = centerY + (int) (Math.sin(radians) * r);
+                    continue;
+                }
 
+                double angle = Math.toDegrees(Math.atan2(dy, dx));
+                float normalizedAngle = normalizeAngle((float) angle);
+
+                float distance = Math.abs(
+                        normalizeAngle(normalizedAngle - 90.0f + 180.0f)
+                                - 180.0f
+                );
+
+                boolean successSector = chance > 0.0f
+                        && distance <= greenHalfAngle;
+
+                int pixelColor = successSector ? WHITE : baseColor;
+
+                if (runStart == Integer.MIN_VALUE) {
+                    runStart = dx;
+                    runColor = pixelColor;
+
+                } else if (runColor != pixelColor) {
+                    context.fill(
+                            centerX + runStart,
+                            centerY + dy,
+                            centerX + dx,
+                            centerY + dy + 1,
+                            runColor
+                    );
+
+                    runStart = dx;
+                    runColor = pixelColor;
+                }
+            }
+
+            if (runStart != Integer.MIN_VALUE) {
                 context.fill(
-                        px - 1,
-                        py - 1,
-                        px + 2,
-                        py + 2,
-                        color
+                        centerX + runStart,
+                        centerY + dy,
+                        centerX + outerRadius + 1,
+                        centerY + dy + 1,
+                        runColor
                 );
             }
         }
@@ -1001,26 +1084,24 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                 ACCENT
         );
 
-        // Панель инвентаря расширена вверх, чтобы заголовок находился внутри неё.
-        // Центр панели совпадает с центром сетки инвентаря.
+        // Центр панели теперь совпадает с центром сетки слотов: x = 229.
+        // Координаты физических слотов при этом не меняются.
         drawPanel(
                 context,
-                x + 146,
+                x + 145,
                 y + 140,
-                x + 314,
+                x + 313,
                 y + 244
         );
 
-        // Отдельная верхняя линия панели инвентаря.
         context.fill(
-                x + 146,
+                x + 145,
                 y + 140,
-                x + 314,
+                x + 313,
                 y + 141,
                 0xFF343B47
         );
 
-        // Отдельная панель множителей.
         drawPanel(
                 context,
                 x + 318,
@@ -1340,17 +1421,15 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
             }
         }
 
-        // Заголовок инвентаря теперь расположен внутри его панели.
         context.drawText(
                 textRenderer,
                 "ИНВЕНТАРЬ",
-                230 - textRenderer.getWidth("ИНВЕНТАРЬ") / 2,
+                229 - textRenderer.getWidth("ИНВЕНТАРЬ") / 2,
                 149,
                 MUTED,
                 false
         );
 
-        // Заголовок множителей совпадает с заголовком инвентаря по высоте.
         context.drawText(
                 textRenderer,
                 "МНОЖИТЕЛЬ",
@@ -1449,7 +1528,8 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                         int quantity = getSelectedQuantity();
 
                         if (client != null
-                                && client.interactionManager != null) {
+                                && client.interactionManager != null
+                                && !handler.isRollPending()) {
 
                             int encodedButtonId =
                                     UpgradeScreenHandler.SELECT_ITEM_QUANTITY_BUTTON_BASE
@@ -1506,7 +1586,6 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
             return true;
         }
 
-        // Каталог открывается исключительно кнопкой с лупой.
         return super.mouseClicked(
                 mouseX,
                 mouseY,
@@ -1763,12 +1842,18 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
             return;
         }
 
+        boolean canInteract = !handler.isRollPending() && !spinning;
+
         upgradeButton.active =
-                !handler.getSlot(0).getStack().isEmpty()
+                canInteract
+                        && !handler.getSlot(0).getStack().isEmpty()
                         && !handler.getSlot(1).getStack().isEmpty();
 
+        searchButton.active = canInteract;
+
         for (ButtonWidget button : multiplierButtons) {
-            button.active = !handler.getSlot(0).getStack().isEmpty();
+            button.active = canInteract
+                    && !handler.getSlot(0).getStack().isEmpty();
         }
 
         renderBackground(context);
