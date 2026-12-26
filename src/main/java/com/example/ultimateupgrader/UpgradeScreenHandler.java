@@ -16,7 +16,6 @@ import net.minecraft.screen.PropertyDelegate;
 import net.minecraft.screen.ScreenHandler;
 import net.minecraft.screen.slot.Slot;
 import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.text.Text;
 import net.minecraft.world.World;
 
 import java.util.ArrayList;
@@ -68,7 +67,6 @@ public class UpgradeScreenHandler extends ScreenHandler {
 
         upgradeInventory = new SimpleInventory(2);
 
-        // Исходный предмет — центр левой верхней панели.
         addSlot(new Slot(upgradeInventory, 0, 74, 59) {
             @Override
             public boolean canInsert(ItemStack stack) {
@@ -76,7 +74,6 @@ public class UpgradeScreenHandler extends ScreenHandler {
             }
         });
 
-        // Целевой предмет — центр правой верхней панели.
         addSlot(new Slot(upgradeInventory, 1, 339, 59) {
             @Override
             public boolean canInsert(ItemStack stack) {
@@ -89,7 +86,7 @@ public class UpgradeScreenHandler extends ScreenHandler {
             }
         });
 
-        // Основной инвентарь: координаты не изменять.
+        // Основной инвентарь: координаты сохранены.
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
                 addSlot(new Slot(
@@ -101,7 +98,7 @@ public class UpgradeScreenHandler extends ScreenHandler {
             }
         }
 
-        // Хотбар: координаты не изменять.
+        // Хотбар: координаты сохранены.
         for (int col = 0; col < 9; col++) {
             addSlot(new Slot(
                     playerInventory,
@@ -550,10 +547,6 @@ public class UpgradeScreenHandler extends ScreenHandler {
         ItemStack source = upgradeInventory.getStack(0);
 
         if (source.isEmpty()) {
-            player.sendMessage(
-                    Text.literal("Сначала положи исходный предмет."),
-                    true
-            );
             return;
         }
 
@@ -563,10 +556,6 @@ public class UpgradeScreenHandler extends ScreenHandler {
         );
 
         if (sourceValue <= 0) {
-            player.sendMessage(
-                    Text.literal("Не удалось определить стоимость исходного предмета."),
-                    true
-            );
             return;
         }
 
@@ -611,14 +600,6 @@ public class UpgradeScreenHandler extends ScreenHandler {
         }
 
         if (bestItem == null) {
-            player.sendMessage(
-                    Text.literal(
-                            "Не найден предмет стоимостью около "
-                                    + Math.round(desiredValue)
-                                    + " UC. Текущая цель не изменена."
-                    ),
-                    true
-            );
             return;
         }
 
@@ -636,26 +617,14 @@ public class UpgradeScreenHandler extends ScreenHandler {
         ItemStack target = upgradeInventory.getStack(1);
 
         if (source.isEmpty() || target.isEmpty()) {
-            player.sendMessage(
-                    Text.literal("Сначала положи предмет и выбери цель."),
-                    true
-            );
             return;
         }
 
         if (!isAllowedItem(source) || !isAllowedItem(target)) {
-            player.sendMessage(
-                    Text.literal("Этот предмет нельзя использовать в апгрейде."),
-                    true
-            );
             return;
         }
 
         if (source.isOf(target.getItem())) {
-            player.sendMessage(
-                    Text.literal("Выбери другой предмет."),
-                    true
-            );
             return;
         }
 
@@ -663,10 +632,6 @@ public class UpgradeScreenHandler extends ScreenHandler {
         double chance = calculateChance(source, target, pricing);
 
         if (chance <= 0.0) {
-            player.sendMessage(
-                    Text.literal("Не удалось рассчитать стоимость предметов."),
-                    true
-            );
             return;
         }
 
@@ -685,19 +650,6 @@ public class UpgradeScreenHandler extends ScreenHandler {
             if (!player.getInventory().insertStack(reward)) {
                 player.dropItem(reward, false);
             }
-
-            player.sendMessage(Text.literal(String.format(
-                    java.util.Locale.ROOT,
-                    "§aУСПЕХ! Получен %s (шанс %.1f%%)",
-                    target.getName().getString(),
-                    chance
-            )), true);
-        } else {
-            player.sendMessage(Text.literal(String.format(
-                    java.util.Locale.ROOT,
-                    "§cНЕУДАЧА! Предмет потерян (шанс %.1f%%)",
-                    chance
-            )), true);
         }
 
         properties.set(0, (int) Math.round(chance * 10.0));
