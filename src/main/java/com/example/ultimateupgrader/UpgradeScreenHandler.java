@@ -93,24 +93,25 @@ public class UpgradeScreenHandler extends ScreenHandler {
             }
         });
 
-        // Основной инвентарь: физические координаты не изменены.
+        // Основной инвентарь сдвинут влево на 14 пикселей,
+        // чтобы вся сетка была по центру окна.
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
                 addSlot(new Slot(
                         playerInventory,
                         col + row * 9 + 9,
-                        149 + col * 18,
+                        135 + col * 18,
                         168 + row * 18
                 ));
             }
         }
 
-        // Хотбар: физические координаты не изменены.
+        // Хотбар сдвинут вместе с основным инвентарём.
         for (int col = 0; col < 9; col++) {
             addSlot(new Slot(
                     playerInventory,
                     col,
-                    149 + col * 18,
+                    135 + col * 18,
                     226
             ));
         }
@@ -682,10 +683,8 @@ public class UpgradeScreenHandler extends ScreenHandler {
 
         boolean success = player.getRandom().nextDouble() * 100.0 < chance;
 
-        // Списываем исходный стек, как и раньше.
         upgradeInventory.setStack(0, ItemStack.EMPTY);
 
-        // Награда сохраняется на сервере и пока не выдаётся.
         pendingReward = success ? target.copy() : ItemStack.EMPTY;
         pendingRoll = true;
 
@@ -798,8 +797,6 @@ public class UpgradeScreenHandler extends ScreenHandler {
     @Override
     public void onClosed(PlayerEntity player) {
         if (!player.getWorld().isClient) {
-            // Если игрок закрыл меню во время прокрутки,
-            // завершаем результат, чтобы выигрыш не потерялся.
             completePendingRoll(player);
 
             ItemStack input = upgradeInventory.removeStack(0);
