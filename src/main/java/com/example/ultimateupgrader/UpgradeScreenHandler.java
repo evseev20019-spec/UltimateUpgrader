@@ -30,7 +30,9 @@ import java.util.stream.StreamSupport;
 
 public class UpgradeScreenHandler extends ScreenHandler {
 
-    private static final int SELECT_ITEM_BUTTON_BASE = 1000;
+    public static final int SELECT_ITEM_QUANTITY_BUTTON_BASE = 1_000_000;
+    public static final int SELECT_ITEM_QUANTITY_MULTIPLIER = 65_536;
+
     private static final int MULTIPLIER_BUTTON_BASE = 1;
 
     private static final double[] MULTIPLIERS = {
@@ -162,6 +164,15 @@ public class UpgradeScreenHandler extends ScreenHandler {
         return List.copyOf(items);
     }
 
+    private static int multiplyValueByCount(int value, int count) {
+        long total = (long) value * Math.max(1, count);
+
+        return (int) Math.min(
+                Integer.MAX_VALUE,
+                Math.max(1L, total)
+        );
+    }
+
     public static int getItemValue(ItemStack stack) {
         if (stack.isEmpty()) {
             return 0;
@@ -172,7 +183,9 @@ public class UpgradeScreenHandler extends ScreenHandler {
                 Registries.ITEM.getId(stack.getItem()).getPath()
         );
 
-        return applyDurability(stack, value);
+        value = applyDurability(stack, value);
+
+        return multiplyValueByCount(value, stack.getCount());
     }
 
     public static int getItemValue(ItemStack stack, World world) {
@@ -196,7 +209,9 @@ public class UpgradeScreenHandler extends ScreenHandler {
                 0
         );
 
-        return applyDurability(stack, value);
+        value = applyDurability(stack, value);
+
+        return multiplyValueByCount(value, stack.getCount());
     }
 
     private static int applyDurability(ItemStack stack, int value) {
@@ -512,8 +527,15 @@ public class UpgradeScreenHandler extends ScreenHandler {
             return true;
         }
 
-        if (id >= SELECT_ITEM_BUTTON_BASE) {
-            int rawId = id - SELECT_ITEM_BUTTON_BASE;
+        if (id >= SELECT_ITEM_QUANTITY_BUTTON_BASE) {
+            int encoded = id - SELECT_ITEM_QUANTITY_BUTTON_BASE;
+
+            int quantity = encoded / SELECT_ITEM_QUANTITY_MULTIPLIER;
+            int rawId = encoded % SELECT_ITEM_QUANTITY_MULTIPLIER;
+
+            if (quantity < 1 || quantity > 64) {
+                return false;
+            }
 
             if (rawId < 0 || rawId >= Registries.ITEM.size()) {
                 return false;
@@ -526,7 +548,11 @@ public class UpgradeScreenHandler extends ScreenHandler {
                 return false;
             }
 
-            upgradeInventory.setStack(1, new ItemStack(selected));
+            upgradeInventory.setStack(
+                    1,
+                    new ItemStack(selected, quantity)
+            );
+
             updateChanceProperty(player.getWorld());
             sendContentUpdates();
 
@@ -637,17 +663,17 @@ public class UpgradeScreenHandler extends ScreenHandler {
 
         boolean success = player.getRandom().nextDouble() * 100.0 < chance;
 
-        source.decrement(1);
-
-        if (source.isEmpty()) {
-            upgradeInventory.setStack(0, ItemStack.EMPTY);
-        }
+        // Шанс рассчитывается по стоимости всего исходного стека,
+        // поэтому весь исходный стек расходуется за одну попытку.
+        upgradeInventory.setStack(0, ItemStack.EMPTY);
 
         if (success) {
             ItemStack reward = target.copy();
-            reward.setCount(1);
 
-            if (!player.getInventory().insertStack(reward)) {
+            // В target уже хранится выбранное в каталоге количество.
+            // insertStack помещает предметы в инвентарь, а остаток выбрасывается.
+            if (!player.getInventory().insertStack(reward)
+                    && !reward.isEmpty()) {
                 player.dropItem(reward, false);
             }
         }
