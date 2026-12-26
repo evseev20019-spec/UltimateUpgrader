@@ -1,4 +1,3 @@
-
 package com.example.ultimateupgrader;
 
 import net.minecraft.client.gui.DrawContext;
@@ -880,11 +879,10 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         double perpendicularX = -directionY;
         double perpendicularY = directionX;
 
-        // Кончик заходит внутрь колеса на 1/10 радиуса.
-        int tipDistance = radius - Math.max(1, radius / 10);
-
+        // Наконечник заходит на колесо ровно на 1/12 радиуса.
+        int tipDistance = radius - radius / 12;
         int neckDistance = radius + 2;
-        int baseDistance = radius + 14;
+        int baseDistance = radius + 12;
 
         int tipX = centerX + (int) Math.round(directionX * tipDistance);
         int tipY = centerY + (int) Math.round(directionY * tipDistance);
@@ -1044,9 +1042,9 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
     }
 
     private void drawChanceWheel(DrawContext context) {
-        int centerX = x + 215;
+        int centerX = x + 214;
         int centerY = y + 75;
-        int radius = 53;
+        int radius = 34;
 
         float chance = Math.max(
                 0.0f,
@@ -1058,42 +1056,18 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
 
         float greenHalfAngle = chance * 1.8f;
 
-        drawRing(
-                context,
-                centerX,
-                centerY,
-                radius,
-                9,
-                0xFF0B0D11,
-                chance,
-                greenHalfAngle
-        );
+        drawRing(context, centerX, centerY, radius,
+                7, 0xFF0B0D11, chance, greenHalfAngle);
 
-        drawRing(
-                context,
-                centerX,
-                centerY,
-                radius - 1,
-                6,
-                0xFF555F6D,
-                chance,
-                greenHalfAngle
-        );
+        drawRing(context, centerX, centerY, radius - 1,
+                5, 0xFF555F6D, chance, greenHalfAngle);
 
-        drawRing(
-                context,
-                centerX,
-                centerY,
-                radius - 9,
-                3,
-                0xFF303844,
-                chance,
-                greenHalfAngle
-        );
+        drawRing(context, centerX, centerY, radius - 7,
+                2, 0xFF303844, chance, greenHalfAngle);
 
-        drawCircle(context, centerX, centerY, 39, 0xFF101318);
-        drawCircle(context, centerX, centerY, 34, PANEL_LIGHT);
-        drawCircle(context, centerX, centerY, 29, 0xFF1A2028);
+        drawCircle(context, centerX, centerY, 25, 0xFF101318);
+        drawCircle(context, centerX, centerY, 21, PANEL_LIGHT);
+        drawCircle(context, centerX, centerY, 17, 0xFF1A2028);
 
         drawWheelPointer(context, centerX, centerY, radius);
 
@@ -1137,11 +1111,12 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
             color = MUTED;
         }
 
+        // Надпись расположена внутри круга, непосредственно под процентом.
         context.drawText(
                 textRenderer,
                 status,
-                215 - textRenderer.getWidth(status) / 2,
-                119,
+                214 - textRenderer.getWidth(status) / 2,
+                80,
                 color,
                 false
         );
