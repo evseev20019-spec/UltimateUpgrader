@@ -40,14 +40,7 @@ public final class UpgradeButtonConfig {
         }
 
         public double getMultiplier() {
-            if (percent) {
-                // 75% = 1.5x
-                // 50% = 2.0x
-                // 90% = 1.2x
-                return 3.0 - value / 50.0;
-            }
-
-            return value;
+            return percent ? 3.0 - value / 50.0 : value;
         }
 
         public String getLabel() {
