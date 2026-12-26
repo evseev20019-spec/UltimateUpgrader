@@ -37,6 +37,10 @@ public class UpgradeScreenHandler extends ScreenHandler {
 
     private static final int MULTIPLIER_BUTTON_BASE = 1;
 
+    public static final int CUSTOM_MULTIPLIER_BUTTON_BASE = 100_000;
+    public static final int CUSTOM_MULTIPLIER_BUTTON_STRIDE = 10_001;
+    public static final int CUSTOM_MULTIPLIER_SCALE = 100;
+
     private static final double[] MULTIPLIERS = {
             1.5, 2.0, 3.0, 4.0, 8.0
     };
@@ -93,8 +97,7 @@ public class UpgradeScreenHandler extends ScreenHandler {
             }
         });
 
-        // Основной инвентарь сдвинут влево на 14 пикселей,
-        // чтобы вся сетка была по центру окна.
+        // Координаты инвентаря оставлены без изменений.
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
                 addSlot(new Slot(
@@ -106,7 +109,6 @@ public class UpgradeScreenHandler extends ScreenHandler {
             }
         }
 
-        // Хотбар сдвинут вместе с основным инвентарём.
         for (int col = 0; col < 9; col++) {
             addSlot(new Slot(
                     playerInventory,
@@ -539,12 +541,36 @@ public class UpgradeScreenHandler extends ScreenHandler {
             return true;
         }
 
+        // Старые кнопки оставлены для совместимости.
         if (id >= MULTIPLIER_BUTTON_BASE
                 && id < MULTIPLIER_BUTTON_BASE + MULTIPLIERS.length) {
             selectTargetByMultiplier(
                     player,
                     MULTIPLIERS[id - MULTIPLIER_BUTTON_BASE]
             );
+            return true;
+        }
+
+        // Новые настраиваемые кнопки.
+        if (id >= CUSTOM_MULTIPLIER_BUTTON_BASE
+                && id < CUSTOM_MULTIPLIER_BUTTON_BASE
+                + 5 * CUSTOM_MULTIPLIER_BUTTON_STRIDE) {
+
+            int encoded = id - CUSTOM_MULTIPLIER_BUTTON_BASE;
+
+            int index = encoded / CUSTOM_MULTIPLIER_BUTTON_STRIDE;
+            int scaledMultiplier = encoded % CUSTOM_MULTIPLIER_BUTTON_STRIDE;
+
+            if (index < 0 || index >= 5
+                    || scaledMultiplier < 120
+                    || scaledMultiplier > 10_000) {
+                return false;
+            }
+
+            double multiplier =
+                    scaledMultiplier / (double) CUSTOM_MULTIPLIER_SCALE;
+
+            selectTargetByMultiplier(player, multiplier);
             return true;
         }
 
@@ -589,7 +615,10 @@ public class UpgradeScreenHandler extends ScreenHandler {
             PlayerEntity player,
             double multiplier
     ) {
-        if (player.getWorld().isClient || pendingRoll) {
+        if (player.getWorld().isClient || pendingRoll
+                || !Double.isFinite(multiplier)
+                || multiplier < 1.2
+                || multiplier > 100.0) {
             return;
         }
 
