@@ -28,6 +28,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
     private static final int WHITE = 0xFFF1F3F5;
     private static final int MUTED = 0xFF858D9B;
     private static final int RED = 0xFFFF6262;
+    private static final int ORANGE = 0xFFFFB347;
     private static final int SLOT_BORDER = 0xFF414957;
 
     private static final int SCREEN_WIDTH = 430;
@@ -204,24 +205,33 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                         UpgradeButtonConfig.Setting current =
                                 UpgradeButtonConfig.get(index);
 
-                        double multiplier = current.getMultiplier();
-
-                        if (!Double.isFinite(multiplier)
-                                || multiplier < 1.2
-                                || multiplier > 100.0) {
+                        if (!UpgradeButtonConfig.isValid(current)) {
                             return;
                         }
 
-                        int scaled = (int) Math.round(
-                                multiplier
-                                        * UpgradeScreenHandler.CUSTOM_MULTIPLIER_SCALE
-                        );
+                        int valueCode;
+
+                        if (current.percent) {
+                            // Процент теперь означает желаемый шанс.
+                            valueCode =
+                                    UpgradeScreenHandler.CUSTOM_PERCENT_FLAG
+                                            + (int) Math.round(
+                                                    current.value
+                                                            * UpgradeScreenHandler.CUSTOM_MULTIPLIER_SCALE
+                                            );
+                        } else {
+                            // Обычный множитель стоимости.
+                            valueCode = (int) Math.round(
+                                    current.value
+                                            * UpgradeScreenHandler.CUSTOM_MULTIPLIER_SCALE
+                            );
+                        }
 
                         int encodedId =
                                 UpgradeScreenHandler.CUSTOM_MULTIPLIER_BUTTON_BASE
                                         + index
                                         * UpgradeScreenHandler.CUSTOM_MULTIPLIER_BUTTON_STRIDE
-                                        + scaled;
+                                        + valueCode;
 
                         client.interactionManager.clickButton(
                                 handler.syncId,
@@ -871,6 +881,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         double perpendicularX = -directionY;
         double perpendicularY = directionX;
 
+        // Наконечник заходит в колесо на четверть радиуса.
         int tipDistance = radius - Math.max(2, radius / 4);
         int neckDistance = radius + 2;
         int baseDistance = radius + 12;
@@ -1076,13 +1087,38 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                 ACCENT,
                 false
         );
+    }
+
+    private void drawWheelStatus(DrawContext context) {
+        String status;
+        int color;
+
+        if (spinning || handler.isRollPending()) {
+            status = "Крутим...";
+            color = ORANGE;
+
+        } else if (handler.getRollId() > 0
+                && handler.getSlot(0).getStack().isEmpty()) {
+
+            if (handler.getRollSuccess() == 1) {
+                status = "Удача!";
+                color = ACCENT;
+            } else {
+                status = "Не повезло";
+                color = RED;
+            }
+
+        } else {
+            status = "Шанс";
+            color = MUTED;
+        }
 
         context.drawText(
                 textRenderer,
-                "ШАНС УСПЕХА",
-                centerX - textRenderer.getWidth("ШАНС УСПЕХА") / 2,
-                y + 108,
-                MUTED,
+                status,
+                215 - textRenderer.getWidth(status) / 2,
+                119,
+                color,
                 false
         );
     }
@@ -1445,15 +1481,6 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                 WHITE,
                 false
         );
-
-        context.drawText(
-                textRenderer,
-                "Количество задаётся шкалой",
-                x + 290,
-                y + 238,
-                ACCENT,
-                false
-        );
     }
 
     private String shorten(String value, int maxLength) {
@@ -1564,15 +1591,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
             );
         }
 
-        if (handler.getRollId() > 0 && !spinning) {
-            if (handler.getRollSuccess() == 1) {
-                context.drawText(textRenderer, "УСПЕХ!",
-                        195, 126, ACCENT, false);
-            } else {
-                context.drawText(textRenderer, "НЕУДАЧА",
-                        190, 126, RED, false);
-            }
-        }
+        drawWheelStatus(context);
 
         context.drawText(
                 textRenderer,
