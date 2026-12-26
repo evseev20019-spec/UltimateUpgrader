@@ -125,13 +125,13 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
 
     private void createSearchButton() {
         searchButton = ButtonWidget.builder(
-                Text.literal("ПОИСК ПРЕДМЕТА"),
+                Text.literal("🔍"),
                 button -> openSelector()
         ).dimensions(
-                x + 285,
-                y + 218,
-                125,
-                22
+                x + 386,
+                y + 107,
+                23,
+                23
         ).build();
 
         addDrawableChild(searchButton);
@@ -517,7 +517,12 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         }
     }
 
-    private void drawWheelPointer(DrawContext context, int centerX, int centerY, int radius) {
+    private void drawWheelPointer(
+            DrawContext context,
+            int centerX,
+            int centerY,
+            int radius
+    ) {
         double radians = Math.toRadians(pointerAngle);
 
         double directionX = Math.cos(radians);
@@ -526,16 +531,21 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         double perpendicularX = -directionY;
         double perpendicularY = directionX;
 
-        int baseDistance = radius + 10;
-        int tipDistance = radius - 7;
+        // Уменьшенная стрелка.
+        int baseDistance = radius + 6;
+        int neckDistance = radius - 5;
+        int tipDistance = radius - 12;
 
         int tipX = centerX + (int) (directionX * tipDistance);
         int tipY = centerY + (int) (directionY * tipDistance);
 
+        int neckX = centerX + (int) (directionX * neckDistance);
+        int neckY = centerY + (int) (directionY * neckDistance);
+
         int baseX = centerX + (int) (directionX * baseDistance);
         int baseY = centerY + (int) (directionY * baseDistance);
 
-        int halfWidth = 5;
+        int halfWidth = 3;
 
         int leftBaseX = baseX + (int) (perpendicularX * halfWidth);
         int leftBaseY = baseY + (int) (perpendicularY * halfWidth);
@@ -543,53 +553,70 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         int rightBaseX = baseX - (int) (perpendicularX * halfWidth);
         int rightBaseY = baseY - (int) (perpendicularY * halfWidth);
 
-        // Тень указателя.
+        int leftHeadX = neckX + (int) (perpendicularX * 5);
+        int leftHeadY = neckY + (int) (perpendicularY * 5);
+
+        int rightHeadX = neckX - (int) (perpendicularX * 5);
+        int rightHeadY = neckY - (int) (perpendicularY * 5);
+
+        // Тень корпуса.
         drawPointerLine(
                 context,
-                leftBaseX + 1,
-                leftBaseY + 1,
-                tipX + 1,
-                tipY + 1,
-                5,
+                baseX + 1,
+                baseY + 1,
+                neckX + 1,
+                neckY + 1,
+                4,
                 0xFF080A0D
         );
 
+        // Обводка корпуса.
         drawPointerLine(
                 context,
-                rightBaseX + 1,
-                rightBaseY + 1,
-                tipX + 1,
-                tipY + 1,
+                baseX,
+                baseY,
+                neckX,
+                neckY,
                 5,
-                0xFF080A0D
+                0xFF111318
         );
 
-        // Тёмная обводка.
+        // Красный корпус.
         drawPointerLine(
                 context,
-                leftBaseX,
-                leftBaseY,
+                baseX,
+                baseY,
+                neckX,
+                neckY,
+                2,
+                RED
+        );
+
+        // Треугольный наконечник с тёмной обводкой.
+        drawPointerLine(
+                context,
+                leftHeadX,
+                leftHeadY,
                 tipX,
                 tipY,
-                6,
+                5,
                 0xFF111318
         );
 
         drawPointerLine(
                 context,
-                rightBaseX,
-                rightBaseY,
+                rightHeadX,
+                rightHeadY,
                 tipX,
                 tipY,
-                6,
+                5,
                 0xFF111318
         );
 
-        // Красное тело указателя.
         drawPointerLine(
                 context,
-                leftBaseX,
-                leftBaseY,
+                leftHeadX,
+                leftHeadY,
                 tipX,
                 tipY,
                 3,
@@ -598,37 +625,23 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
 
         drawPointerLine(
                 context,
-                rightBaseX,
-                rightBaseY,
+                rightHeadX,
+                rightHeadY,
                 tipX,
                 tipY,
                 3,
                 0xFFFF8585
         );
 
-        // Яркий наконечник.
-        context.fill(
-                tipX - 3,
-                tipY - 3,
-                tipX + 4,
-                tipY + 4,
-                0xFF111318
-        );
-
-        context.fill(
-                tipX - 2,
-                tipY - 2,
-                tipX + 3,
-                tipY + 3,
+        // Задняя грань наконечника.
+        drawPointerLine(
+                context,
+                leftHeadX,
+                leftHeadY,
+                rightHeadX,
+                rightHeadY,
+                3,
                 RED
-        );
-
-        context.fill(
-                tipX - 1,
-                tipY - 1,
-                tipX + 1,
-                tipY + 1,
-                0xFFFFC1C1
         );
     }
 
@@ -657,6 +670,28 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                     py - thickness / 2,
                     px + thickness / 2 + 1,
                     py + thickness / 2 + 1,
+                    color
+            );
+        }
+    }
+
+    private void drawCircle(
+            DrawContext context,
+            int centerX,
+            int centerY,
+            int radius,
+            int color
+    ) {
+        for (int dy = -radius; dy <= radius; dy++) {
+            int dx = (int) Math.floor(
+                    Math.sqrt(radius * radius - dy * dy)
+            );
+
+            context.fill(
+                    centerX - dx,
+                    centerY + dy,
+                    centerX + dx + 1,
+                    centerY + dy + 1,
                     color
             );
         }
@@ -713,41 +748,41 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                 greenHalfAngle
         );
 
-        // Центральная часть.
-        context.fill(
-                centerX - 25,
-                centerY - 25,
-                centerX + 25,
-                centerY + 25,
+        // Круглая центральная область вместо квадрата.
+        drawCircle(
+                context,
+                centerX,
+                centerY,
+                25,
                 0xFF101318
         );
 
-        context.fill(
-                centerX - 21,
-                centerY - 21,
-                centerX + 21,
-                centerY + 21,
+        drawCircle(
+                context,
+                centerX,
+                centerY,
+                21,
                 PANEL_LIGHT
         );
 
-        context.fill(
-                centerX - 17,
-                centerY - 17,
-                centerX + 17,
-                centerY + 17,
+        drawCircle(
+                context,
+                centerX,
+                centerY,
+                17,
                 0xFF1A2028
         );
 
-        // Центральная точка.
-        context.fill(
-                centerX - 3,
-                centerY - 3,
-                centerX + 3,
-                centerY + 3,
+        // Центральная круглая точка.
+        drawCircle(
+                context,
+                centerX,
+                centerY,
+                3,
                 ACCENT
         );
 
-        // Стрелка поверх кольца.
+        // Стрелка поверх колеса.
         drawWheelPointer(
                 context,
                 centerX,
@@ -897,22 +932,24 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
     }
 
     private void drawInventorySlotFrames(DrawContext context) {
-        // Координаты визуальных рамок оставлены прежними.
+        // Физические слоты начинаются с x=149, y=168.
+        // Рамка 18x18 обрамляет слот с отступом в 1 пиксель.
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
                 drawSlotFrame(
                         context,
-                        x + 149 + col * 18,
-                        y + 168 + row * 18
+                        x + 148 + col * 18,
+                        y + 167 + row * 18
                 );
             }
         }
 
+        // Хотбар: физические слоты y=226.
         for (int col = 0; col < 9; col++) {
             drawSlotFrame(
                     context,
-                    x + 149 + col * 18,
-                    y + 226
+                    x + 148 + col * 18,
+                    y + 225
             );
         }
     }
@@ -970,24 +1007,25 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                 ACCENT
         );
 
-        // Нижняя панель инвентаря и множителей.
+        // Отдельная панель только за инвентарём.
         drawPanel(
                 context,
-                x + 140,
-                y + 150,
-                x + 415,
-                y + 250
+                x + 145,
+                y + 164,
+                x + 313,
+                y + 244
         );
 
+        // Тонкая внутренняя линия панели инвентаря.
         context.fill(
-                x + 140,
-                y + 150,
-                x + 415,
-                y + 152,
+                x + 145,
+                y + 164,
+                x + 313,
+                y + 165,
                 0xFF343B47
         );
 
-        // Отдельная нижняя зона кнопки.
+        // Отдельная нижняя зона кнопки апгрейда.
         drawPanel(
                 context,
                 x + 15,
