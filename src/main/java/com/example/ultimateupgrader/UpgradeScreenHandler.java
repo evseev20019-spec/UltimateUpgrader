@@ -52,10 +52,16 @@ public class UpgradeScreenHandler extends ScreenHandler {
     private static final List<Item> CATALOG = buildCatalog();
 
     private final Inventory upgradeInventory;
-    private final PropertyDelegate properties = new ArrayPropertyDelegate(4);
+    private final PropertyDelegate properties = new ArrayPropertyDelegate(7);
 
-    private ItemStack pendingReward = ItemStack.EMPTY;
+    private ItemStack pendingSource = ItemStack.EMPTY;
     private boolean pendingRoll = false;
+
+    private static final int RESULT_FAILURE = 0;
+    private static final int RESULT_SUCCESS = 1;
+    private static final int RESULT_GREEN = 2;
+    private static final double GREEN_SECTOR_CHANCE = 5.0;
+    private static final int MAX_STREAK_LEVEL = 20;
 
     public static final class PricingContext {
         private final World world;
@@ -133,6 +139,18 @@ public class UpgradeScreenHandler extends ScreenHandler {
 
     public boolean isRollPending() {
         return properties.get(3) == 1;
+    }
+
+    public boolean isStreakActive() {
+        return properties.get(4) == 1;
+    }
+
+    public int getStreakLevel() {
+        return properties.get(5);
+    }
+
+    public int getDefuseKits() {
+        return properties.get(6);
     }
 
     public static boolean isAllowedItem(ItemStack stack) {
@@ -240,7 +258,7 @@ public class UpgradeScreenHandler extends ScreenHandler {
             );
         }
 
-        return Math.max(1, value);
+        return value;
     }
 
     private static int getRecipeValue(
@@ -255,21 +273,22 @@ public class UpgradeScreenHandler extends ScreenHandler {
             return cached;
         }
 
-        ItemStack defaultStack = item.getDefaultStack();
-
-        int baseValue = getBaseValue(
-                defaultStack,
+        int fallback = getBaseValue(
+                item.getDefaultStack(),
                 Registries.ITEM.getId(item).getPath()
         );
 
-        if (depth > 24 || !visiting.add(item)) {
-            return baseValue;
+        if (depth >= 8 || !visiting.add(item)) {
+            return fallback;
         }
 
-        int cheapestRecipeValue = Integer.MAX_VALUE;
-        boolean hasRecipe = false;
+        int bestValue = fallback;
 
         for (Recipe<?> recipe : context.recipes) {
+            if (recipe == null) {
+                continue;
+            }
+
             ItemStack output;
 
             try {
@@ -278,188 +297,107 @@ public class UpgradeScreenHandler extends ScreenHandler {
                 continue;
             }
 
-            if (output.isEmpty() || !output.isOf(item)) {
+            if (output.isEmpty() || output.getItem() != item) {
                 continue;
             }
 
-            int totalCost = 0;
-            int ingredientCount = 0;
-            boolean validRecipe = true;
+            int ingredientValue = 0;
 
             for (Ingredient ingredient : recipe.getIngredients()) {
-                ItemStack[] matchingStacks = ingredient.getMatchingStacks();
-
-                if (matchingStacks.length == 0) {
+                if (ingredient.isEmpty()) {
                     continue;
                 }
 
-                int cheapestIngredient = Integer.MAX_VALUE;
+                ItemStack[] matchingStacks = ingredient.getMatchingStacks();
 
-                for (ItemStack option : matchingStacks) {
-                    if (option.isEmpty()) {
+                int cheapest = Integer.MAX_VALUE;
+
+                for (ItemStack ingredientStack : matchingStacks) {
+                    if (ingredientStack.isEmpty()) {
                         continue;
                     }
 
-                    int optionValue = getRecipeValue(
-                            option.getItem(),
+                    int value = getRecipeValue(
+                            ingredientStack.getItem(),
                             context,
                             visiting,
                             depth + 1
                     );
 
-                    cheapestIngredient = Math.min(
-                            cheapestIngredient,
-                            optionValue
-                    );
+                    cheapest = Math.min(cheapest, value);
                 }
 
-                if (cheapestIngredient == Integer.MAX_VALUE) {
-                    validRecipe = false;
-                    break;
+                if (cheapest != Integer.MAX_VALUE) {
+                    ingredientValue += cheapest;
                 }
-
-                totalCost += cheapestIngredient;
-                ingredientCount++;
             }
 
-            if (!validRecipe || ingredientCount == 0) {
-                continue;
+            if (ingredientValue > 0) {
+                int outputCount = Math.max(1, output.getCount());
+
+                int calculated = (int) Math.ceil(
+                        ingredientValue / (double) outputCount
+                );
+
+                bestValue = Math.max(bestValue, calculated);
             }
-
-            int outputCount = Math.max(1, output.getCount());
-
-            int costPerItem = (int) Math.ceil(
-                    (double) totalCost / outputCount
-            );
-
-            cheapestRecipeValue = Math.min(
-                    cheapestRecipeValue,
-                    Math.max(1, costPerItem)
-            );
-
-            hasRecipe = true;
         }
 
         visiting.remove(item);
+        context.cache.put(item, Math.max(1, bestValue));
 
-        int result = hasRecipe ? cheapestRecipeValue : baseValue;
-        context.cache.put(item, result);
-
-        return result;
+        return Math.max(1, bestValue);
     }
 
     private static int getBaseValue(ItemStack stack, String id) {
-        int value = switch (id) {
-            case "dirt", "coarse_dirt", "rooted_dirt",
-                    "sand", "red_sand", "gravel",
-                    "clay_ball", "wheat_seeds", "beetroot_seeds" -> 1;
+        int value = 1;
 
-            case "grass_block", "cobblestone", "stone", "netherrack",
-                    "end_stone", "deepslate", "tuff", "calcite",
-                    "andesite", "diorite", "granite" -> 2;
-
-            case "oak_log", "spruce_log", "birch_log", "jungle_log",
-                    "acacia_log", "dark_oak_log", "mangrove_log",
-                    "cherry_log", "bamboo_block" -> 4;
-
-            case "coal" -> 8;
-            case "raw_iron", "raw_copper" -> 15;
-            case "raw_gold" -> 25;
-
-            case "copper_ingot" -> 10;
-            case "iron_ingot" -> 35;
-            case "gold_ingot" -> 80;
-
-            case "redstone" -> 6;
-            case "lapis_lazuli" -> 20;
-            case "quartz" -> 15;
-            case "amethyst_shard" -> 25;
-
-            case "iron_block" -> 315;
-            case "gold_block" -> 720;
-            case "copper_block" -> 90;
-
-            case "diamond" -> 400;
-            case "emerald" -> 250;
-            case "diamond_block" -> 3600;
-            case "emerald_block" -> 2250;
-
-            case "netherite_scrap" -> 300;
-            case "netherite_ingot" -> 1200;
-            case "netherite_block" -> 10800;
-
-            case "nether_star" -> 5000;
-            case "elytra" -> 6000;
-            case "dragon_egg" -> 10000;
-            case "totem_of_undying" -> 1500;
-            case "trident" -> 2500;
-            case "heart_of_the_sea" -> 1200;
-            case "shulker_box" -> 800;
-            case "beacon" -> 7000;
-            case "conduit" -> 1000;
-            case "enchanted_golden_apple" -> 3000;
-            case "golden_apple" -> 180;
-            case "end_crystal" -> 400;
-            case "sponge", "wet_sponge" -> 200;
-            case "ancient_debris" -> 300;
-
-            case "obsidian" -> 12;
-            case "ender_pearl" -> 35;
-            case "blaze_rod" -> 45;
-            case "ghast_tear" -> 90;
-            case "slime_ball" -> 12;
-            case "prismarine_shard" -> 15;
-            case "prismarine_crystals" -> 25;
-            case "experience_bottle" -> 60;
-
-            default -> valueFromRarityAndMaterial(stack, id);
-        };
-
-        return Math.max(1, value);
-    }
-
-    private static int valueFromRarityAndMaterial(ItemStack stack, String id) {
-        int value = switch (stack.getRarity()) {
-            case COMMON -> 5;
-            case UNCOMMON -> 25;
-            case RARE -> 120;
-            case EPIC -> 600;
-        };
-
-        if (id.startsWith("wooden_")) {
-            value = 8;
-        } else if (id.startsWith("stone_")) {
+        if (id.contains("diamond")) {
+            value = 400;
+        } else if (id.contains("emerald")) {
+            value = 250;
+        } else if (id.contains("netherite_block")) {
+            value = 10800;
+        } else if (id.contains("netherite_ingot")) {
+            value = 1200;
+        } else if (id.contains("nether_star")) {
+            value = 5000;
+        } else if (id.contains("elytra")) {
+            value = 6000;
+        } else if (id.contains("dragon_egg")) {
+            value = 10000;
+        } else if (id.contains("ancient_debris")) {
+            value = 300;
+        } else if (id.contains("gold_ingot")) {
             value = 20;
-        } else if (id.startsWith("golden_")) {
-            value = 60;
-        } else if (id.startsWith("iron_")) {
-            value = 100;
-        } else if (id.startsWith("diamond_")) {
-            value = 650;
-        } else if (id.startsWith("netherite_")) {
-            value = 1800;
-        } else if (id.startsWith("leather_")) {
-            value = 45;
-        } else if (id.startsWith("chainmail_")) {
-            value = 180;
-        } else if (id.endsWith("_ore")) {
-            value = 35;
-        } else if (id.endsWith("_block")) {
-            value = Math.max(value, 40);
-        } else if (id.endsWith("_ingot")) {
-            value = Math.max(value, 30);
-        } else if (id.endsWith("_sword")) {
-            value = Math.max(value, 35);
-        } else if (id.endsWith("_pickaxe")) {
-            value = Math.max(value, 45);
-        } else if (id.endsWith("_axe")) {
-            value = Math.max(value, 35);
-        } else if (id.endsWith("_shovel") || id.endsWith("_hoe")) {
-            value = Math.max(value, 20);
-        } else if (id.endsWith("_helmet")) {
-            value = Math.max(value, 35);
+        } else if (id.contains("iron_ingot")) {
+            value = 10;
+        } else if (id.contains("copper_ingot")) {
+            value = 5;
+        } else if (id.contains("coal")) {
+            value = 3;
+        } else if (id.contains("lapis")) {
+            value = 5;
+        } else if (id.contains("redstone")) {
+            value = 4;
+        } else if (id.contains("amethyst")) {
+            value = 12;
+        } else if (id.contains("quartz")) {
+            value = 8;
+        } else if (id.contains("obsidian")) {
+            value = 10;
+        } else if (id.contains("nether_brick")) {
+            value = 4;
+        } else if (id.contains("stone")) {
+            value = 2;
+        } else if (id.contains("dirt")) {
+            value = 1;
+        }
+
+        if (id.endsWith("_helmet")) {
+            value = Math.max(value, 80);
         } else if (id.endsWith("_chestplate")) {
-            value = Math.max(value, 60);
+            value = Math.max(value, 100);
         } else if (id.endsWith("_leggings")) {
             value = Math.max(value, 50);
         } else if (id.endsWith("_boots")) {
@@ -534,7 +472,7 @@ public class UpgradeScreenHandler extends ScreenHandler {
             return true;
         }
 
-        if (pendingRoll || isRollPending()) {
+        if (pendingRoll || isRollPending() || isStreakActive()) {
             return false;
         }
 
@@ -543,7 +481,6 @@ public class UpgradeScreenHandler extends ScreenHandler {
             return true;
         }
 
-        // Старые фиксированные кнопки.
         if (id >= MULTIPLIER_BUTTON_BASE
                 && id < MULTIPLIER_BUTTON_BASE + MULTIPLIERS.length) {
             selectTargetByMultiplier(
@@ -553,7 +490,6 @@ public class UpgradeScreenHandler extends ScreenHandler {
             return true;
         }
 
-        // Настраиваемые кнопки: множитель или процент.
         int customButtonEnd = CUSTOM_MULTIPLIER_BUTTON_BASE
                 + 5 * CUSTOM_MULTIPLIER_BUTTON_STRIDE;
 
@@ -594,7 +530,6 @@ public class UpgradeScreenHandler extends ScreenHandler {
             return true;
         }
 
-        // Выбор предмета из каталога с учётом количества.
         if (id >= SELECT_ITEM_QUANTITY_BUTTON_BASE) {
             int encoded = id - SELECT_ITEM_QUANTITY_BUTTON_BASE;
 
@@ -703,11 +638,6 @@ public class UpgradeScreenHandler extends ScreenHandler {
         sendContentUpdates();
     }
 
-    /**
-     * Подбирает предмет с шансом, максимально близким к заданному.
-     * Сначала ищет предметы в пределах ±5 процентных пунктов.
-     * Если таких предметов нет, выбирает ближайший доступный вариант.
-     */
     private void selectTargetByChance(
             PlayerEntity player,
             double desiredChance
@@ -795,6 +725,14 @@ public class UpgradeScreenHandler extends ScreenHandler {
     }
 
     private void performUpgrade(PlayerEntity player) {
+        if (player.getWorld().isClient || pendingRoll || isStreakActive()) {
+            return;
+        }
+
+        startPendingRoll(player);
+    }
+
+    private void startPendingRoll(PlayerEntity player) {
         if (player.getWorld().isClient || pendingRoll) {
             return;
         }
@@ -802,41 +740,193 @@ public class UpgradeScreenHandler extends ScreenHandler {
         ItemStack source = upgradeInventory.getStack(0);
         ItemStack target = upgradeInventory.getStack(1);
 
-        if (source.isEmpty() || target.isEmpty()) {
-            return;
-        }
-
-        if (!isAllowedItem(source) || !isAllowedItem(target)) {
-            return;
-        }
-
-        if (source.isOf(target.getItem())) {
+        if (source.isEmpty() || target.isEmpty()
+                || !isAllowedItem(source) || !isAllowedItem(target)
+                || source.isOf(target.getItem())) {
             return;
         }
 
         PricingContext pricing = createPricingContext(player.getWorld());
-
-        // Используется фактический шанс выбранной пары предметов.
         double chance = calculateChance(source, target, pricing);
 
         if (chance <= 0.0) {
             return;
         }
 
-        boolean success = player.getRandom().nextDouble() * 100.0 < chance;
+        double roll = player.getRandom().nextDouble() * 100.0;
+        int result = RESULT_FAILURE;
 
+        if (roll < chance) {
+            result = roll < Math.min(GREEN_SECTOR_CHANCE, chance)
+                    ? RESULT_GREEN
+                    : RESULT_SUCCESS;
+        }
+
+        pendingSource = source.copy();
         upgradeInventory.setStack(0, ItemStack.EMPTY);
-
-        pendingReward = success ? target.copy() : ItemStack.EMPTY;
         pendingRoll = true;
 
         properties.set(0, (int) Math.round(chance * 10.0));
-        properties.set(1, success ? 1 : 0);
+        properties.set(1, result);
         properties.set(2, properties.get(2) + 1);
         properties.set(3, 1);
 
         upgradeInventory.markDirty();
         sendContentUpdates();
+    }
+
+    private Item findTargetByMultiplier(
+            ItemStack source,
+            double multiplier,
+            World world
+    ) {
+        if (source.isEmpty() || world == null
+                || !Double.isFinite(multiplier) || multiplier <= 1.0) {
+            return null;
+        }
+
+        PricingContext pricing = createPricingContext(world);
+        int sourceValue = getItemValue(source, pricing);
+
+        if (sourceValue <= 0) {
+            return null;
+        }
+
+        double desiredValue = sourceValue * multiplier;
+        double minimumValue = desiredValue * (1.0 - MULTIPLIER_PRICE_TOLERANCE);
+        double maximumValue = desiredValue * (1.0 + MULTIPLIER_PRICE_TOLERANCE);
+
+        Item bestItem = null;
+        double bestDifference = Double.MAX_VALUE;
+
+        for (Item candidate : CATALOG) {
+            if (candidate == source.getItem()) {
+                continue;
+            }
+
+            ItemStack candidateStack = candidate.getDefaultStack();
+
+            if (!isAllowedItem(candidateStack)) {
+                continue;
+            }
+
+            int candidateValue = getItemValue(candidateStack, pricing);
+
+            if (candidateValue < minimumValue || candidateValue > maximumValue) {
+                continue;
+            }
+
+            double difference = Math.abs(candidateValue - desiredValue);
+
+            if (difference < bestDifference
+                    || (Double.compare(difference, bestDifference) == 0
+                    && isIdBefore(candidate, bestItem))) {
+                bestDifference = difference;
+                bestItem = candidate;
+            }
+        }
+
+        return bestItem;
+    }
+
+    private void giveItem(PlayerEntity player, ItemStack stack) {
+        if (stack == null || stack.isEmpty()) {
+            return;
+        }
+
+        ItemStack reward = stack.copy();
+
+        if (!player.getInventory().insertStack(reward) && !reward.isEmpty()) {
+            player.dropItem(reward, false);
+        }
+    }
+
+    private void endStreakAndGiveCurrent(PlayerEntity player, ItemStack current) {
+        if (current != null && !current.isEmpty()) {
+            giveItem(player, current);
+        }
+
+        upgradeInventory.setStack(0, ItemStack.EMPTY);
+        upgradeInventory.setStack(1, ItemStack.EMPTY);
+        properties.set(4, 0);
+        properties.set(5, 0);
+        properties.set(6, 0);
+        pendingSource = ItemStack.EMPTY;
+
+        updateChanceProperty(player.getWorld());
+        sendContentUpdates();
+    }
+
+    /**
+     * Для стрика сначала ищем цель в обычном диапазоне 2x ±5%.
+     * Если такой цели нет, выбираем ближайший предмет дороже текущего
+     * по абсолютной разнице с желаемой стоимостью 2x.
+     */
+    private Item findStreakTarget(ItemStack source, World world) {
+        Item exactTarget = findTargetByMultiplier(source, 2.0, world);
+
+        if (exactTarget != null) {
+            return exactTarget;
+        }
+
+        if (source.isEmpty() || world == null) {
+            return null;
+        }
+
+        PricingContext pricing = createPricingContext(world);
+        int sourceValue = getItemValue(source, pricing);
+
+        if (sourceValue <= 0) {
+            return null;
+        }
+
+        double desiredValue = sourceValue * 2.0;
+        Item bestItem = null;
+        double bestDifference = Double.MAX_VALUE;
+
+        for (Item candidate : CATALOG) {
+            if (candidate == source.getItem()) {
+                continue;
+            }
+
+            ItemStack candidateStack = candidate.getDefaultStack();
+
+            if (!isAllowedItem(candidateStack)) {
+                continue;
+            }
+
+            int candidateValue = getItemValue(candidateStack, pricing);
+
+            // Запасная цель обязательно должна быть дороже текущего предмета.
+            if (candidateValue <= sourceValue) {
+                continue;
+            }
+
+            double difference = Math.abs(candidateValue - desiredValue);
+
+            if (difference < bestDifference
+                    || (Double.compare(difference, bestDifference) == 0
+                    && isIdBefore(candidate, bestItem))) {
+                bestDifference = difference;
+                bestItem = candidate;
+            }
+        }
+
+        return bestItem;
+    }
+
+    private boolean prepareNextStreakRound(PlayerEntity player, ItemStack wonItem) {
+        Item nextTarget = findStreakTarget(wonItem, player.getWorld());
+
+        if (nextTarget == null) {
+            return false;
+        }
+
+        upgradeInventory.setStack(0, wonItem.copy());
+        upgradeInventory.setStack(1, nextTarget.getDefaultStack());
+
+        updateChanceProperty(player.getWorld());
+        return true;
     }
 
     private void completePendingRoll(PlayerEntity player) {
@@ -847,14 +937,69 @@ public class UpgradeScreenHandler extends ScreenHandler {
         pendingRoll = false;
         properties.set(3, 0);
 
-        if (!pendingReward.isEmpty()) {
-            ItemStack reward = pendingReward.copy();
-            pendingReward = ItemStack.EMPTY;
+        int result = properties.get(1);
+        ItemStack sourceBeforeRoll = pendingSource.copy();
+        pendingSource = ItemStack.EMPTY;
+        ItemStack target = upgradeInventory.getStack(1).copy();
 
-            if (!player.getInventory().insertStack(reward)
-                    && !reward.isEmpty()) {
-                player.dropItem(reward, false);
+        if (isStreakActive()) {
+            if (result == RESULT_GREEN) {
+                // Зелёный сектор в стрике выдаёт защиту и повторяет тот же раунд.
+                properties.set(6, properties.get(6) + 1);
+                upgradeInventory.setStack(0, sourceBeforeRoll);
+                startPendingRoll(player);
+
+            } else if (result == RESULT_SUCCESS) {
+                // Выигранная цель становится новой исходной ставкой.
+                int nextLevel = properties.get(5) + 1;
+
+                upgradeInventory.setStack(0, target);
+                properties.set(5, nextLevel);
+
+                if (nextLevel >= MAX_STREAK_LEVEL
+                        || !prepareNextStreakRound(player, target)) {
+                    endStreakAndGiveCurrent(
+                            player,
+                            upgradeInventory.getStack(0).copy()
+                    );
+                } else {
+                    startPendingRoll(player);
+                }
+
+            } else {
+                // Один Defuse Kit отменяет проигрыш и повторяет ту же цель.
+                if (properties.get(6) > 0) {
+                    properties.set(6, properties.get(6) - 1);
+                    upgradeInventory.setStack(0, sourceBeforeRoll);
+                    startPendingRoll(player);
+                } else {
+                    endStreakAndGiveCurrent(player, sourceBeforeRoll);
+                }
             }
+
+        } else if (result == RESULT_GREEN) {
+            // Первый зелёный сектор запускает стрик с только что выигранного предмета.
+            properties.set(4, 1);
+            properties.set(5, 1);
+            properties.set(6, 0);
+
+            if (prepareNextStreakRound(player, target)) {
+                startPendingRoll(player);
+            } else {
+                endStreakAndGiveCurrent(player, target);
+            }
+
+        } else if (result == RESULT_SUCCESS) {
+            giveItem(player, target);
+            upgradeInventory.setStack(1, ItemStack.EMPTY);
+        }
+
+        // Обычный проигрыш вне стрика сжигает исходную ставку, как и раньше.
+
+        upgradeInventory.markDirty();
+
+        if (!pendingRoll) {
+            updateChanceProperty(player.getWorld());
         }
 
         sendContentUpdates();
@@ -880,18 +1025,19 @@ public class UpgradeScreenHandler extends ScreenHandler {
             SlotActionType actionType,
             PlayerEntity player
     ) {
-        if (pendingRoll || isRollPending()) {
+        if (pendingRoll || isRollPending() || isStreakActive()) {
             return;
         }
 
         super.onSlotClick(slotIndex, button, actionType, player);
+
         updateChanceProperty(player.getWorld());
         sendContentUpdates();
     }
 
     @Override
     public ItemStack quickMove(PlayerEntity player, int index) {
-        if (pendingRoll || isRollPending()
+        if (pendingRoll || isRollPending() || isStreakActive()
                 || index < 0 || index >= slots.size() || index == 1) {
             return ItemStack.EMPTY;
         }
@@ -939,15 +1085,52 @@ public class UpgradeScreenHandler extends ScreenHandler {
     @Override
     public void onClosed(PlayerEntity player) {
         if (!player.getWorld().isClient) {
-            completePendingRoll(player);
+            // Закрытие меню безопасно завершает текущий визуальный раунд
+            // и выдаёт игроку последний сохранённый предмет без запуска новых ставок.
+            if (pendingRoll) {
+                int result = properties.get(1);
 
-            ItemStack input = upgradeInventory.removeStack(0);
+                ItemStack current = isStreakActive()
+                        ? (result == RESULT_SUCCESS
+                        ? upgradeInventory.getStack(1).copy()
+                        : pendingSource.copy())
+                        : (result == RESULT_SUCCESS || result == RESULT_GREEN
+                        ? upgradeInventory.getStack(1).copy()
+                        : ItemStack.EMPTY);
 
-            if (!input.isEmpty()) {
-                player.getInventory().offerOrDrop(input);
+                pendingRoll = false;
+                properties.set(3, 0);
+                pendingSource = ItemStack.EMPTY;
+
+                giveItem(player, current);
+
+                upgradeInventory.setStack(0, ItemStack.EMPTY);
+                upgradeInventory.setStack(1, ItemStack.EMPTY);
+
+                properties.set(4, 0);
+                properties.set(5, 0);
+                properties.set(6, 0);
+
+            } else if (isStreakActive()) {
+                ItemStack current = upgradeInventory.removeStack(0);
+
+                giveItem(player, current);
+
+                upgradeInventory.removeStack(1);
+
+                properties.set(4, 0);
+                properties.set(5, 0);
+                properties.set(6, 0);
+
+            } else {
+                ItemStack input = upgradeInventory.removeStack(0);
+
+                if (!input.isEmpty()) {
+                    player.getInventory().offerOrDrop(input);
+                }
+
+                upgradeInventory.removeStack(1);
             }
-
-            upgradeInventory.removeStack(1);
         }
 
         super.onClosed(player);
