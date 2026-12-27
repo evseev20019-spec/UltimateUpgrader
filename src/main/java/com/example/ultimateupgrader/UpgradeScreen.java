@@ -1,4 +1,3 @@
-
 package com.example.ultimateupgrader;
 
 import net.minecraft.client.gui.DrawContext;
@@ -45,7 +44,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
 
     private static final int INLINE_ITEMS_PER_PAGE = 6;
 
-    // Нижняя часть интерфейса опущена на 8 пикселей.
+    // Нижняя часть интерфейса.
     private static final int LOWER_PANEL_Y = 172;
     private static final int LOWER_PANEL_BOTTOM = 256;
     private static final int INVENTORY_CONTENT_Y = 176;
@@ -75,7 +74,6 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
             new boolean[5];
 
     private ButtonWidget upgradeButton;
-    private ButtonWidget searchButton;
     private ButtonWidget previousButton;
     private ButtonWidget nextButton;
     private ButtonWidget closeButton;
@@ -140,7 +138,6 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         createMultiplierButtons();
         createSettingsWidgets();
         createUpgradeButton();
-        createSearchButton();
 
         updateCatalog();
 
@@ -167,24 +164,6 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         ).build();
 
         addDrawableChild(upgradeButton);
-    }
-
-    private void createSearchButton() {
-        searchButton = ButtonWidget.builder(
-                Text.literal("..."),
-                button -> {
-                    if (!handler.isRollPending()) {
-                        openSelector();
-                    }
-                }
-        ).dimensions(
-                x + 376,
-                y + 145,
-                32,
-                18
-        ).build();
-
-        addDrawableChild(searchButton);
     }
 
     private void createInlineCatalogWidgets() {
@@ -465,7 +444,6 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         settingsCancelButton.visible = true;
 
         upgradeButton.visible = false;
-        searchButton.visible = false;
         settingsButton.visible = false;
 
         catalogPreviousButton.visible = false;
@@ -495,7 +473,6 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         settingsCancelButton.visible = false;
 
         upgradeButton.visible = true;
-        searchButton.visible = true;
         settingsButton.visible = true;
 
         catalogPreviousButton.visible = true;
@@ -664,7 +641,8 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
     }
 
     private void openSelector() {
-        if (handler.isRollPending() || spinning || settingsOpen) {
+        if (handler.isRollPending() || spinning || settingsOpen
+                || handler.isStreakActive()) {
             return;
         }
 
@@ -675,7 +653,6 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         setCatalogWidgetsVisible(true);
 
         upgradeButton.visible = false;
-        searchButton.visible = false;
         settingsButton.visible = false;
 
         catalogPreviousButton.visible = false;
@@ -698,7 +675,6 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         maxPriceField.setFocused(false);
 
         upgradeButton.visible = true;
-        searchButton.visible = true;
         settingsButton.visible = true;
 
         catalogPreviousButton.visible = true;
@@ -1333,7 +1309,6 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         int color;
 
         // Во время стрика не показываем «Крутим...».
-        // После завершения стрика обычная надпись возвращается.
         if (handler.isStreakActive()) {
             status = "STREAK АКТИВЕН";
             color = STREAK_GREEN;
@@ -1600,10 +1575,10 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         context.fill(x + 155, y + 15, x + 275, y + 18, ACCENT);
         context.fill(x + 280, y + 15, x + 415, y + 18, ACCENT);
 
-        // Полоса кнопок оставлена на прежнем месте.
+        // Полоса кнопок.
         drawPanel(context, x + 15, y + 140, x + 415, y + 164);
 
-        // Нижние панели опущены на 8 пикселей.
+        // Нижние панели.
         drawPanel(
                 context,
                 x + 15,
@@ -1934,6 +1909,18 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         return true;
     }
 
+    private boolean isMouseOverTargetSlot(double mouseX, double mouseY) {
+        double left = x + 338;
+        double top = y + 58;
+        double right = left + 20;
+        double bottom = top + 20;
+
+        return mouseX >= left
+                && mouseX <= right
+                && mouseY >= top
+                && mouseY <= bottom;
+    }
+
     @Override
     protected void drawBackground(
             DrawContext context,
@@ -2036,7 +2023,6 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
 
         drawWheelStatus(context);
 
-        // Подписи нижних панелей также опущены.
         context.drawText(
                 textRenderer,
                 "ИНВЕНТАРЬ",
@@ -2085,6 +2071,14 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
 
         if (settingsOpen) {
             return super.mouseClicked(mouseX, mouseY, button);
+        }
+
+        if (button == 0 && isMouseOverTargetSlot(mouseX, mouseY)
+                && !handler.isRollPending()
+                && !spinning
+                && !handler.isStreakActive()) {
+            openSelector();
+            return true;
         }
 
         if (button == 0 && isMouseOverQuantitySlider(mouseX, mouseY)) {
@@ -2214,7 +2208,6 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                         && !handler.getSlot(0).getStack().isEmpty()
                         && !handler.getSlot(1).getStack().isEmpty();
 
-        searchButton.active = canInteract;
         settingsButton.active = canInteract;
 
         int maxInlinePage = Math.max(
