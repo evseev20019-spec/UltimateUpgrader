@@ -40,9 +40,9 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
     private static final int MIN_QUANTITY = 1;
     private static final int MAX_QUANTITY = 64;
 
-    private static final int QUANTITY_SLIDER_X = 295;
-    private static final int QUANTITY_SLIDER_Y = 126;
-    private static final int QUANTITY_SLIDER_WIDTH = 105;
+    private static final int QUANTITY_SLIDER_X = 300;
+    private static final int QUANTITY_SLIDER_Y = 129;
+    private static final int QUANTITY_SLIDER_WIDTH = 78;
 
     private boolean selectorOpen = false;
     private boolean settingsOpen = false;
@@ -1156,17 +1156,6 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
     }
 
     private void drawQuantitySlider(DrawContext context) {
-        String quantityText = "КОЛИЧЕСТВО: " + selectedQuantity;
-
-        context.drawText(
-                textRenderer,
-                quantityText,
-                QUANTITY_SLIDER_X,
-                114,
-                ACCENT,
-                false
-        );
-
         int trackLeft = QUANTITY_SLIDER_X;
         int trackRight = QUANTITY_SLIDER_X + QUANTITY_SLIDER_WIDTH;
         int trackY = QUANTITY_SLIDER_Y;
@@ -1193,7 +1182,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                 ACCENT
         );
 
-        drawCircle(context, knobX, trackY + 2, 3, 0xFF080A0D);
+        drawCircle(context, knobX, trackY + 2, 4, 0xFF080A0D);
         drawCircle(context, knobX, trackY + 2, 2, WHITE);
     }
 
