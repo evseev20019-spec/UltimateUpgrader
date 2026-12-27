@@ -60,7 +60,10 @@ public class UpgradeScreenHandler extends ScreenHandler {
     private static final int RESULT_FAILURE = 0;
     private static final int RESULT_SUCCESS = 1;
     private static final int RESULT_GREEN = 2;
-    private static final double GREEN_SECTOR_CHANCE = 5.0;
+
+    // Зелёный сектор теперь соответствует 30% вероятности.
+    private static final double GREEN_SECTOR_CHANCE = 30.0;
+
     private static final int MAX_STREAK_LEVEL = 20;
 
     public static final class PricingContext {
@@ -105,13 +108,14 @@ public class UpgradeScreenHandler extends ScreenHandler {
             }
         });
 
-        // Координаты инвентаря не изменять.
+        // Инвентарь сдвинут влево вместе с реальными слотами.
+        // Координаты синхронизированы с UpgradeScreen.
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
                 addSlot(new Slot(
                         playerInventory,
                         col + row * 9 + 9,
-                        135 + col * 18,
+                        29 + col * 18,
                         168 + row * 18
                 ));
             }
@@ -121,7 +125,7 @@ public class UpgradeScreenHandler extends ScreenHandler {
             addSlot(new Slot(
                     playerInventory,
                     col,
-                    135 + col * 18,
+                    29 + col * 18,
                     226
             ));
         }
@@ -696,7 +700,7 @@ public class UpgradeScreenHandler extends ScreenHandler {
             if (difference <= PERCENT_CHANCE_TOLERANCE
                     && (difference < bestWithinDifference
                     || (Double.compare(difference, bestWithinDifference) == 0
-                    && isIdBefore(candidate, bestWithinTolerance)))) {
+                    && isIdBefore(candidate, bestWithinTolerance))) {
                 bestWithinDifference = difference;
                 bestWithinTolerance = candidate;
             }
@@ -897,7 +901,6 @@ public class UpgradeScreenHandler extends ScreenHandler {
 
             int candidateValue = getItemValue(candidateStack, pricing);
 
-            // Запасная цель обязательно должна быть дороже текущего предмета.
             if (candidateValue <= sourceValue) {
                 continue;
             }
@@ -944,13 +947,11 @@ public class UpgradeScreenHandler extends ScreenHandler {
 
         if (isStreakActive()) {
             if (result == RESULT_GREEN) {
-                // Зелёный сектор в стрике выдаёт защиту и повторяет тот же раунд.
                 properties.set(6, properties.get(6) + 1);
                 upgradeInventory.setStack(0, sourceBeforeRoll);
                 startPendingRoll(player);
 
             } else if (result == RESULT_SUCCESS) {
-                // Выигранная цель становится новой исходной ставкой.
                 int nextLevel = properties.get(5) + 1;
 
                 upgradeInventory.setStack(0, target);
@@ -967,7 +968,6 @@ public class UpgradeScreenHandler extends ScreenHandler {
                 }
 
             } else {
-                // Один Defuse Kit отменяет проигрыш и повторяет ту же цель.
                 if (properties.get(6) > 0) {
                     properties.set(6, properties.get(6) - 1);
                     upgradeInventory.setStack(0, sourceBeforeRoll);
@@ -978,7 +978,6 @@ public class UpgradeScreenHandler extends ScreenHandler {
             }
 
         } else if (result == RESULT_GREEN) {
-            // Первый зелёный сектор запускает стрик с только что выигранного предмета.
             properties.set(4, 1);
             properties.set(5, 1);
             properties.set(6, 0);
@@ -993,8 +992,6 @@ public class UpgradeScreenHandler extends ScreenHandler {
             giveItem(player, target);
             upgradeInventory.setStack(1, ItemStack.EMPTY);
         }
-
-        // Обычный проигрыш вне стрика сжигает исходную ставку, как и раньше.
 
         upgradeInventory.markDirty();
 
@@ -1085,8 +1082,6 @@ public class UpgradeScreenHandler extends ScreenHandler {
     @Override
     public void onClosed(PlayerEntity player) {
         if (!player.getWorld().isClient) {
-            // Закрытие меню безопасно завершает текущий визуальный раунд
-            // и выдаёт игроку последний сохранённый предмет без запуска новых ставок.
             if (pendingRoll) {
                 int result = properties.get(1);
 
