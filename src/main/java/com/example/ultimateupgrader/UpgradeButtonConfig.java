@@ -1,3 +1,4 @@
+
 package com.example.ultimateupgrader;
 
 import com.google.gson.Gson;
@@ -159,10 +160,10 @@ public final class UpgradeButtonConfig {
 
         if (setting.percent) {
             return setting.value >= 1.0
-                    && setting.value <= 90.0;
+                    && setting.value <= 75.0;
         }
 
-        return setting.value >= 1.2
+        return setting.value >= 1.5
                 && setting.value <= 100.0;
     }
 
