@@ -1,3 +1,4 @@
+
 package com.example.ultimateupgrader;
 
 import net.minecraft.entity.player.PlayerEntity;
@@ -61,7 +62,6 @@ public class UpgradeScreenHandler extends ScreenHandler {
     private static final int RESULT_SUCCESS = 1;
     private static final int RESULT_GREEN = 2;
 
-    // Зелёный сектор теперь соответствует 30% вероятности.
     private static final double GREEN_SECTOR_CHANCE = 30.0;
 
     private static final int MAX_STREAK_LEVEL = 20;
@@ -697,10 +697,11 @@ public class UpgradeScreenHandler extends ScreenHandler {
                 bestOverall = candidate;
             }
 
+            // Исправлена отсутствовавшая закрывающая скобка.
             if (difference <= PERCENT_CHANCE_TOLERANCE
                     && (difference < bestWithinDifference
                     || (Double.compare(difference, bestWithinDifference) == 0
-                    && isIdBefore(candidate, bestWithinTolerance)) {
+                    && isIdBefore(candidate, bestWithinTolerance)))) {
                 bestWithinDifference = difference;
                 bestWithinTolerance = candidate;
             }
