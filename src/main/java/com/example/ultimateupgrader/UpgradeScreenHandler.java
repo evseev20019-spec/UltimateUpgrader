@@ -46,6 +46,8 @@ public class UpgradeScreenHandler extends ScreenHandler {
     private static final double MULTIPLIER_PRICE_TOLERANCE = 0.05;
     private static final double PERCENT_CHANCE_TOLERANCE = 5.0;
 
+    private static final double MAX_UPGRADE_CHANCE = 75.0;
+
     private static final List<Item> CATALOG = buildCatalog();
 
     private final Inventory upgradeInventory;
@@ -407,6 +409,13 @@ public class UpgradeScreenHandler extends ScreenHandler {
         return value;
     }
 
+    /**
+     * Точный шанс:
+     * стоимость исходного предмета / стоимость целевого предмета * 100.
+     *
+     * Здесь нет дополнительного множителя 90 и нет искусственного ограничения
+     * до 90 процентов.
+     */
     public static double calculateChance(ItemStack source, ItemStack target) {
         int sourceValue = getItemValue(source);
         int targetValue = getItemValue(target);
@@ -415,7 +424,7 @@ public class UpgradeScreenHandler extends ScreenHandler {
             return 0.0;
         }
 
-        return Math.max(0.1, Math.min(90.0, 90.0 * sourceValue / targetValue));
+        return sourceValue / (double) targetValue * 100.0;
     }
 
     public static double calculateChance(
@@ -430,7 +439,36 @@ public class UpgradeScreenHandler extends ScreenHandler {
             return 0.0;
         }
 
-        return Math.max(0.1, Math.min(90.0, 90.0 * sourceValue / targetValue));
+        return sourceValue / (double) targetValue * 100.0;
+    }
+
+    /**
+     * Проверяет все условия запуска апгрейда.
+     * Целевой предмет должен быть дороже исходного,
+     * а шанс не должен превышать 75 процентов.
+     */
+    public static boolean isUpgradeAllowed(
+            ItemStack source,
+            ItemStack target,
+            PricingContext context
+    ) {
+        if (source == null || target == null
+                || source.isEmpty() || target.isEmpty()
+                || !isAllowedItem(source) || !isAllowedItem(target)
+                || source.isOf(target.getItem())) {
+            return false;
+        }
+
+        int sourceValue = getItemValue(source, context);
+        int targetValue = getItemValue(target, context);
+
+        if (sourceValue <= 0 || targetValue <= sourceValue) {
+            return false;
+        }
+
+        double chance = sourceValue / (double) targetValue * 100.0;
+
+        return chance > 0.0 && chance <= MAX_UPGRADE_CHANCE;
     }
 
     public int getChanceTenths() {
@@ -459,8 +497,7 @@ public class UpgradeScreenHandler extends ScreenHandler {
         }
 
         if (id == 0) {
-            performUpgrade(player);
-            return true;
+            return performUpgrade(player);
         }
 
         if (id >= MULTIPLIER_BUTTON_BASE
@@ -529,6 +566,14 @@ public class UpgradeScreenHandler extends ScreenHandler {
             }
 
             if (!player.getWorld().isClient) {
+                ItemStack source = upgradeInventory.getStack(0);
+
+                // Количество целевых предметов не может превышать
+                // количество предметов в исходном стеке.
+                if (source.isEmpty() || quantity > source.getCount()) {
+                    return false;
+                }
+
                 upgradeInventory.setStack(1, new ItemStack(selected, quantity));
                 updateChanceProperty(player.getWorld());
                 sendContentUpdates();
@@ -673,12 +718,24 @@ public class UpgradeScreenHandler extends ScreenHandler {
                 .compareTo(Registries.ITEM.getId(current).toString()) < 0;
     }
 
-    private void performUpgrade(PlayerEntity player) {
+    private boolean performUpgrade(PlayerEntity player) {
         if (player.getWorld().isClient || pendingRoll || isStreakActive()) {
-            return;
+            return false;
+        }
+
+        ItemStack source = upgradeInventory.getStack(0);
+        ItemStack target = upgradeInventory.getStack(1);
+
+        PricingContext pricing = createPricingContext(player.getWorld());
+
+        if (!isUpgradeAllowed(source, target, pricing)) {
+            updateChanceProperty(player.getWorld());
+            sendContentUpdates();
+            return false;
         }
 
         startPendingRoll(player);
+        return pendingRoll;
     }
 
     /**
@@ -693,18 +750,17 @@ public class UpgradeScreenHandler extends ScreenHandler {
         ItemStack source = upgradeInventory.getStack(0);
         ItemStack target = upgradeInventory.getStack(1);
 
-        if (source.isEmpty() || target.isEmpty()
-                || !isAllowedItem(source) || !isAllowedItem(target)
-                || source.isOf(target.getItem())) {
+        if (!isAllowedItem(source) || !isAllowedItem(target)) {
             return;
         }
 
         PricingContext pricing = createPricingContext(player.getWorld());
-        double chance = calculateChance(source, target, pricing);
 
-        if (chance <= 0.0) {
+        if (!isUpgradeAllowed(source, target, pricing)) {
             return;
         }
+
+        double chance = calculateChance(source, target, pricing);
 
         double roll = player.getRandom().nextDouble() * 100.0;
         int result = RESULT_FAILURE;
@@ -795,8 +851,8 @@ public class UpgradeScreenHandler extends ScreenHandler {
     }
 
     /**
-     * Завершение стрика без выдачи предмета в инвентарь.
-     * Последний выигранный предмет остаётся в слоте исходного предмета.
+     * Завершение стрика, когда достигнут лимит или больше нет подходящей цели.
+     * Выигранный предмет остаётся в исходном слоте.
      */
     private void endStreak(PlayerEntity player, ItemStack current) {
         upgradeInventory.setStack(0,
@@ -817,7 +873,8 @@ public class UpgradeScreenHandler extends ScreenHandler {
 
     /**
      * Для стрика сначала ищем цель в обычном диапазоне 2x ±5%.
-     * Если такой цели нет, выбираем ближайший предмет дороже текущего.
+     * Если такой цели нет, выбираем ближайший предмет дороже текущего,
+     * но с шансом не выше 75%.
      */
     private Item findStreakTarget(ItemStack source, World world) {
         Item exactTarget = findTargetByMultiplier(source, 2.0, world);
@@ -838,6 +895,7 @@ public class UpgradeScreenHandler extends ScreenHandler {
         }
 
         double desiredValue = sourceValue * 2.0;
+        double minimumTargetValue = sourceValue / (MAX_UPGRADE_CHANCE / 100.0);
 
         Item bestItem = null;
         double bestDifference = Double.MAX_VALUE;
@@ -854,7 +912,8 @@ public class UpgradeScreenHandler extends ScreenHandler {
 
             int candidateValue = getItemValue(candidateStack, pricing);
 
-            if (candidateValue <= sourceValue) {
+            if (candidateValue <= sourceValue
+                    || candidateValue < minimumTargetValue) {
                 continue;
             }
 
@@ -888,7 +947,7 @@ public class UpgradeScreenHandler extends ScreenHandler {
     /**
      * Применяет результат только после окончания анимации.
      *
-     * FAILURE: исходный предмет исчезает.
+     * FAILURE: исходный предмет теряется в обычном режиме.
      * SUCCESS: исходный предмет заменяется целевым.
      * GREEN: предмет заменяется выигрышным и начинается стрик.
      */
@@ -940,7 +999,7 @@ public class UpgradeScreenHandler extends ScreenHandler {
             upgradeInventory.setStack(1, ItemStack.EMPTY);
 
         } else {
-            // Проигрыш: исходный предмет пропадает.
+            // Обычный проигрыш: исходный предмет теряется.
             upgradeInventory.setStack(0, ItemStack.EMPTY);
             upgradeInventory.setStack(1, ItemStack.EMPTY);
         }
@@ -997,11 +1056,17 @@ public class UpgradeScreenHandler extends ScreenHandler {
 
             // Продолжаем попытку с прежней целью.
             startPendingRoll(player);
+
         } else {
-            // Нет Defuse Kit — предмет теряется.
+            // Стрик закончился проигрышем без Defuse Kit.
+            // Последний выигранный предмет выдаётся игроку.
+            giveItem(player, sourceBeforeRoll);
+
             upgradeInventory.setStack(0, ItemStack.EMPTY);
             upgradeInventory.setStack(1, ItemStack.EMPTY);
+
             resetStreakProperties();
+            pendingSource = ItemStack.EMPTY;
         }
     }
 
@@ -1104,9 +1169,10 @@ public class UpgradeScreenHandler extends ScreenHandler {
                         // Успех в стрике: возвращаем выигранную цель.
                         itemToReturn = target;
 
-                    } else if (result == RESULT_GREEN || properties.get(6) > 0) {
-                        // Зелёный сектор или проигрыш с Defuse Kit:
-                        // текущий исходный предмет сохраняется.
+                    } else {
+                        // При зелёном результате, проигрыше с Defuse Kit
+                        // и проигрыше без него возвращаем текущий выигранный
+                        // предмет из исходного слота.
                         itemToReturn = source;
                     }
 
