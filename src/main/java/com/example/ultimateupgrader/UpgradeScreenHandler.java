@@ -108,15 +108,15 @@ public class UpgradeScreenHandler extends ScreenHandler {
             }
         });
 
-        // Инвентарь сдвинут влево вместе с реальными слотами.
-        // Координаты синхронизированы с UpgradeScreen.
+        // Инвентарь опущен на 8 пикселей.
+        // Координаты реальных слотов синхронизированы с UpgradeScreen.
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
                 addSlot(new Slot(
                         playerInventory,
                         col + row * 9 + 9,
                         29 + col * 18,
-                        168 + row * 18
+                        176 + row * 18
                 ));
             }
         }
@@ -126,7 +126,7 @@ public class UpgradeScreenHandler extends ScreenHandler {
                     playerInventory,
                     col,
                     29 + col * 18,
-                    226
+                    234
             ));
         }
 
@@ -697,7 +697,6 @@ public class UpgradeScreenHandler extends ScreenHandler {
                 bestOverall = candidate;
             }
 
-            // Исправлена отсутствовавшая закрывающая скобка.
             if (difference <= PERCENT_CHANCE_TOLERANCE
                     && (difference < bestWithinDifference
                     || (Double.compare(difference, bestWithinDifference) == 0
