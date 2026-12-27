@@ -717,7 +717,7 @@ public class UpgradeScreenHandler extends ScreenHandler {
 
         pendingSource = source.copy();
 
-        // ВАЖНО: source остаётся в upgradeInventory, не очищаем слот 0.
+        // Исходный предмет остаётся в upgradeInventory.
         pendingRoll = true;
 
         properties.set(0, (int) Math.round(chance * 10.0));
@@ -1100,23 +1100,35 @@ public class UpgradeScreenHandler extends ScreenHandler {
                 ItemStack target = upgradeInventory.getStack(1).copy();
 
                 if (isStreakActive()) {
-                    if (result == RESULT_SUCCESS || result == RESULT_GREEN) {
+                    if (result == RESULT_SUCCESS) {
+                        // Успех в стрике: возвращаем выигранную цель.
                         itemToReturn = target;
-                    } else if (properties.get(6) > 0) {
+
+                    } else if (result == RESULT_GREEN || properties.get(6) > 0) {
+                        // Зелёный сектор или проигрыш с Defuse Kit:
+                        // текущий исходный предмет сохраняется.
                         itemToReturn = source;
                     }
+
                 } else if (result == RESULT_SUCCESS || result == RESULT_GREEN) {
+                    // Обычная победа или запуск стрика:
+                    // возвращаем целевой предмет.
                     itemToReturn = target;
                 }
 
+                // Обычный проигрыш без стрика ничего не возвращает.
                 pendingRoll = false;
                 properties.set(3, 0);
                 pendingSource = ItemStack.EMPTY;
 
             } else if (isStreakActive()) {
+                // Если меню закрыто между раундами стрика,
+                // сохраняем текущий исходный предмет.
                 itemToReturn = upgradeInventory.getStack(0).copy();
 
             } else {
+                // Обычный предмет, лежащий в исходном слоте,
+                // возвращается игроку при закрытии меню.
                 ItemStack input = upgradeInventory.getStack(0).copy();
 
                 if (!input.isEmpty()) {
