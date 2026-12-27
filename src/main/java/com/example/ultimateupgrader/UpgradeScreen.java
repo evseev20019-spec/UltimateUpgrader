@@ -700,19 +700,6 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         }
     }
 
-    @Override
-    public void tick() {
-        super.tick();
-
-        updateAnimation();
-
-        if (selectorOpen) {
-            previousButton.active = catalogPage > 0;
-            nextButton.active =
-                    (catalogPage + 1) * 20 < filteredItems.size();
-        }
-    }
-
     private float normalizeAngle(float angle) {
         angle %= 360.0f;
 
@@ -1823,7 +1810,15 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
             int mouseY,
             float delta
     ) {
+        // HandledScreen.tick() is final in Minecraft 1.20.1.
+        // Update the animation and catalog controls during rendering instead.
+        updateAnimation();
+
         if (selectorOpen) {
+            previousButton.active = catalogPage > 0;
+            nextButton.active =
+                    (catalogPage + 1) * 20 < filteredItems.size();
+
             drawSelectorOverlay(context);
 
             searchField.render(context, mouseX, mouseY, delta);
