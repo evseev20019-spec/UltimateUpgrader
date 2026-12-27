@@ -40,8 +40,8 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
     private static final int MIN_QUANTITY = 1;
     private static final int MAX_QUANTITY = 64;
 
-    private static final int QUANTITY_SLIDER_X = 300;
-    private static final int QUANTITY_SLIDER_Y = 129;
+    private static final int QUANTITY_SLIDER_X = 295;
+    private static final int QUANTITY_SLIDER_Y = 126;
     private static final int QUANTITY_SLIDER_WIDTH = 105;
 
     private boolean selectorOpen = false;
@@ -1162,7 +1162,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                 textRenderer,
                 quantityText,
                 QUANTITY_SLIDER_X,
-                116,
+                114,
                 ACCENT,
                 false
         );
@@ -1193,7 +1193,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                 ACCENT
         );
 
-        drawCircle(context, knobX, trackY + 2, 4, 0xFF080A0D);
+        drawCircle(context, knobX, trackY + 2, 3, 0xFF080A0D);
         drawCircle(context, knobX, trackY + 2, 2, WHITE);
     }
 
@@ -1345,9 +1345,9 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
 
         context.drawText(
                 textRenderer,
-                "Проценты: 1–90. Множитель: 1.2–100.",
+                "Проценты: 1–75. Множитель: 1.5–100.",
                 x + 215 - textRenderer.getWidth(
-                        "Проценты: 1–90. Множитель: 1.2–100."
+                        "Проценты: 1–75. Множитель: 1.5–100."
                 ) / 2,
                 y + 225,
                 MUTED,
