@@ -1,3 +1,4 @@
+
 package com.example.ultimateupgrader;
 
 import net.minecraft.client.gui.DrawContext;
@@ -43,6 +44,14 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
     private static final int QUANTITY_SLIDER_WIDTH = 78;
 
     private static final int INLINE_ITEMS_PER_PAGE = 6;
+
+    // Нижняя часть интерфейса опущена на 8 пикселей.
+    private static final int LOWER_PANEL_Y = 172;
+    private static final int LOWER_PANEL_BOTTOM = 256;
+    private static final int INVENTORY_CONTENT_Y = 176;
+    private static final int CATALOG_CONTENT_Y = 176;
+    private static final int CATALOG_ROW_HEIGHT = 16;
+    private static final int CATALOG_ITEM_HEIGHT = 15;
 
     private boolean selectorOpen = false;
     private boolean settingsOpen = false;
@@ -830,7 +839,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
 
             float offset = (float) (
                     (Math.random() * 2.0 - 1.0)
-                            * Math.max(0.0, failureHalfAngle - 2.0)
+                            * Math.max(0.0, failureHalfAngle - 2.0f)
             );
 
             targetAngle = 270.0f + offset;
@@ -1323,21 +1332,21 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         String status;
         int color;
 
-        if (spinning || handler.isRollPending()) {
-            status = "Крутим...";
-            color = ORANGE;
-
-        } else if (handler.isStreakActive()) {
+        // Во время стрика не показываем «Крутим...».
+        // После завершения стрика обычная надпись возвращается.
+        if (handler.isStreakActive()) {
             status = "STREAK АКТИВЕН";
             color = STREAK_GREEN;
+
+        } else if (spinning || handler.isRollPending()) {
+            status = "Крутим...";
+            color = ORANGE;
 
         } else if (handler.getRollId() > 0
                 && handler.getSlot(0).getStack().isEmpty()) {
 
             if (handler.getRollSuccess() == 2) {
-                status = handler.isStreakActive()
-                        ? "DEFUSE KIT +1"
-                        : "STREAK!";
+                status = "STREAK!";
                 color = STREAK_GREEN;
 
             } else if (handler.getRollSuccess() == 1) {
@@ -1502,13 +1511,14 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
             int row = localIndex / 2;
 
             int itemX = x + 220 + column * 96;
-            int itemY = y + 168 + row * 18;
+            int itemY = y + CATALOG_CONTENT_Y
+                    + row * CATALOG_ROW_HEIGHT;
 
             context.fill(
                     itemX,
                     itemY,
                     itemX + 94,
-                    itemY + 17,
+                    itemY + CATALOG_ITEM_HEIGHT,
                     PANEL_LIGHT
             );
 
@@ -1520,7 +1530,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
 
             ItemStack stack = new ItemStack(item);
 
-            context.drawItem(stack, itemX + 1, itemY + 1);
+            context.drawItem(stack, itemX + 1, itemY);
 
             String name = shorten(
                     stack.getName().getString(),
@@ -1531,7 +1541,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                     textRenderer,
                     name,
                     itemX + 19,
-                    itemY + 5,
+                    itemY + 4,
                     WHITE,
                     false
             );
@@ -1547,7 +1557,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                     textRenderer,
                     priceText,
                     itemX + 92 - textRenderer.getWidth(priceText),
-                    itemY + 5,
+                    itemY + 4,
                     ACCENT,
                     false
             );
@@ -1558,7 +1568,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                     textRenderer,
                     "Нет предметов",
                     x + 267,
-                    y + 194,
+                    y + 202,
                     MUTED,
                     false
             );
@@ -1590,12 +1600,25 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         context.fill(x + 155, y + 15, x + 275, y + 18, ACCENT);
         context.fill(x + 280, y + 15, x + 415, y + 18, ACCENT);
 
-        // Общая полоса для кнопки апгрейда и множителей.
+        // Полоса кнопок оставлена на прежнем месте.
         drawPanel(context, x + 15, y + 140, x + 415, y + 164);
 
-        // Нижняя часть: инвентарь слева, каталог справа.
-        drawPanel(context, x + 15, y + 168, x + 205, y + 244);
-        drawPanel(context, x + 215, y + 168, x + 415, y + 244);
+        // Нижние панели опущены на 8 пикселей.
+        drawPanel(
+                context,
+                x + 15,
+                y + LOWER_PANEL_Y,
+                x + 205,
+                y + LOWER_PANEL_BOTTOM
+        );
+
+        drawPanel(
+                context,
+                x + 215,
+                y + LOWER_PANEL_Y,
+                x + 415,
+                y + LOWER_PANEL_BOTTOM
+        );
 
         drawChanceWheel(context);
         drawAllSlotFrames(context);
@@ -1884,13 +1907,17 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         int relativeX = (int) mouseX - x;
         int relativeY = (int) mouseY - y;
 
+        int catalogBottom = CATALOG_CONTENT_Y
+                + 3 * CATALOG_ROW_HEIGHT;
+
         if (relativeX < 220 || relativeX >= 412
-                || relativeY < 168 || relativeY >= 222) {
+                || relativeY < CATALOG_CONTENT_Y
+                || relativeY >= catalogBottom) {
             return false;
         }
 
         int column = (relativeX - 220) / 96;
-        int row = (relativeY - 168) / 18;
+        int row = (relativeY - CATALOG_CONTENT_Y) / CATALOG_ROW_HEIGHT;
 
         if (column < 0 || column >= 2 || row < 0 || row >= 3) {
             return false;
@@ -2009,11 +2036,12 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
 
         drawWheelStatus(context);
 
+        // Подписи нижних панелей также опущены.
         context.drawText(
                 textRenderer,
                 "ИНВЕНТАРЬ",
                 110 - textRenderer.getWidth("ИНВЕНТАРЬ") / 2,
-                151,
+                165,
                 MUTED,
                 false
         );
@@ -2022,7 +2050,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                 textRenderer,
                 "КАТАЛОГ",
                 315 - textRenderer.getWidth("КАТАЛОГ") / 2,
-                151,
+                165,
                 MUTED,
                 false
         );
