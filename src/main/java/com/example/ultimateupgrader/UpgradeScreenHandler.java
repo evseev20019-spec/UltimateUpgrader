@@ -700,7 +700,7 @@ public class UpgradeScreenHandler extends ScreenHandler {
             if (difference <= PERCENT_CHANCE_TOLERANCE
                     && (difference < bestWithinDifference
                     || (Double.compare(difference, bestWithinDifference) == 0
-                    && isIdBefore(candidate, bestWithinTolerance))) {
+                    && isIdBefore(candidate, bestWithinTolerance)) {
                 bestWithinDifference = difference;
                 bestWithinTolerance = candidate;
             }
