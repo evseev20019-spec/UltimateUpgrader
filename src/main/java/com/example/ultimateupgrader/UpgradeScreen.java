@@ -29,7 +29,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
     private static final int SLOT_BORDER = 0xFF414957;
 
     private static final int SCREEN_WIDTH = 430;
-    private static final int SCREEN_HEIGHT = 290;
+    private static final int SCREEN_HEIGHT = 300;
 
     private static final long SPIN_DURATION_MS = 6000L;
     private static final float SPIN_ROTATIONS = 4.0f;
@@ -38,21 +38,21 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
     private static final int MAX_QUANTITY = 64;
 
     private static final int QUANTITY_SLIDER_X = 300;
-    private static final int QUANTITY_SLIDER_Y = 126;
+    private static final int QUANTITY_SLIDER_Y = 130;
     private static final int QUANTITY_SLIDER_WIDTH = 78;
 
-    private static final int LOWER_PANEL_Y = 172;
-    private static final int LOWER_PANEL_BOTTOM = 256;
+    private static final int LOWER_PANEL_Y = 188;
+    private static final int LOWER_PANEL_BOTTOM = 280;
 
     // Мини-каталог: 3 колонки и 2 строки.
     private static final int CATALOG_PAGE_SIZE = 6;
     private static final int CATALOG_COLUMNS = 3;
     private static final int CATALOG_START_X = 205;
-    private static final int CATALOG_START_Y = 201;
-    private static final int CATALOG_ITEM_WIDTH = 67;
-    private static final int CATALOG_ITEM_HEIGHT = 24;
+    private static final int CATALOG_START_Y = 223;
+    private static final int CATALOG_ITEM_WIDTH = 69;
+    private static final int CATALOG_ITEM_HEIGHT = 26;
     private static final int CATALOG_COLUMN_GAP = 2;
-    private static final int CATALOG_ROW_GAP = 1;
+    private static final int CATALOG_ROW_GAP = 2;
 
     private boolean settingsOpen = false;
     private boolean spinning = false;
@@ -282,7 +282,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         searchField = new TextFieldWidget(
                 textRenderer,
                 x + 205,
-                y + 178,
+                y + 200,
                 85,
                 17,
                 Text.literal("Название")
@@ -301,7 +301,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         minPriceField = new TextFieldWidget(
                 textRenderer,
                 x + 292,
-                y + 178,
+                y + 200,
                 37,
                 17,
                 Text.literal("От")
@@ -324,7 +324,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         maxPriceField = new TextFieldWidget(
                 textRenderer,
                 x + 331,
-                y + 178,
+                y + 200,
                 37,
                 17,
                 Text.literal("До")
@@ -353,7 +353,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                 }
         ).dimensions(
                 x + 370,
-                y + 178,
+                y + 200,
                 18,
                 17
         ).build();
@@ -368,7 +368,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                 }
         ).dimensions(
                 x + 390,
-                y + 178,
+                y + 200,
                 18,
                 17
         ).build();
@@ -449,9 +449,9 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
 
     private void drawMiniCatalog(DrawContext context) {
         int panelLeft = x + 198;
-        int panelTop = y + 174;
+        int panelTop = y + 196;
         int panelRight = x + 413;
-        int panelBottom = y + 254;
+        int panelBottom = y + 296;
 
         context.fill(
                 panelLeft,
@@ -563,7 +563,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                     textRenderer,
                     "Ничего не найдено",
                     x + 250,
-                    y + 220,
+                    y + 236,
                     MUTED,
                     false
             );
@@ -576,7 +576,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                 textRenderer,
                 countText,
                 x + 205,
-                y + 244,
+                y + 286,
                 MUTED,
                 false
         );
@@ -593,7 +593,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                 textRenderer,
                 pageText,
                 x + 390 - textRenderer.getWidth(pageText) / 2,
-                y + 244,
+                y + 286,
                 WHITE,
                 false
         );
@@ -1551,16 +1551,19 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
 
         // Ползунок нужен только для целевого предмета,
         // который можно складывать в один слот.
-        if (source.isEmpty() || target.isEmpty()
-                || target.getMaxCount() <= 1) {
+        if (target.isEmpty() || target.getMaxCount() <= 1) {
             return 0;
         }
+
+        int sourceLimit = source.isEmpty()
+                ? target.getMaxCount()
+                : source.getCount();
 
         return Math.max(
                 0,
                 Math.min(
                         MAX_QUANTITY,
-                        Math.min(source.getCount(), target.getMaxCount())
+                        Math.min(sourceLimit, target.getMaxCount())
                 )
         );
     }
@@ -1584,15 +1587,17 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         lastSourceCount = sourceCount;
         lastTargetRawId = targetRawId;
 
-        if (target.isEmpty() || source.isEmpty()
-                || target.getMaxCount() <= 1) {
+        if (target.isEmpty() || target.getMaxCount() <= 1) {
             selectedQuantity = MIN_QUANTITY;
             return;
         }
 
         int maximumQuantity = Math.min(
                 MAX_QUANTITY,
-                Math.min(sourceCount, target.getMaxCount())
+                Math.min(
+                        source.isEmpty() ? target.getMaxCount() : sourceCount,
+                        target.getMaxCount()
+                )
         );
 
         if (maximumQuantity < MIN_QUANTITY) {
@@ -1619,6 +1624,17 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
         if (maximumQuantity <= MIN_QUANTITY) {
             return;
         }
+
+        String quantityLabel = "КОЛИЧЕСТВО: " + selectedQuantity
+                + "/" + maximumQuantity;
+        context.drawText(
+                textRenderer,
+                quantityLabel,
+                QUANTITY_SLIDER_X,
+                QUANTITY_SLIDER_Y - 13,
+                MUTED,
+                false
+        );
 
         int trackLeft = QUANTITY_SLIDER_X;
         int trackRight = QUANTITY_SLIDER_X + QUANTITY_SLIDER_WIDTH;
@@ -1880,6 +1896,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
 
         if (!settingsOpen) {
             drawMainBackground(context);
+            drawMiniCatalog(context);
         }
     }
 
@@ -1993,7 +2010,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                 textRenderer,
                 "ИНВЕНТАРЬ",
                 110 - textRenderer.getWidth("ИНВЕНТАРЬ") / 2,
-                165,
+                179,
                 MUTED,
                 false
         );
@@ -2002,7 +2019,7 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                 textRenderer,
                 "КАТАЛОГ",
                 305 - textRenderer.getWidth("КАТАЛОГ") / 2,
-                165,
+                179,
                 MUTED,
                 false
         );
@@ -2164,10 +2181,6 @@ public class UpgradeScreen extends HandledScreen<UpgradeScreenHandler> {
                         < filteredItems.size();
 
         renderBackground(context);
-
-        // Сначала рисуем фон и карточки каталога, а затем виджеты.
-        // Так панель каталога не перекрывает поля поиска и кнопки страниц.
-        drawMiniCatalog(context);
 
         super.render(context, mouseX, mouseY, delta);
     }
