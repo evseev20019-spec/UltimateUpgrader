@@ -112,7 +112,7 @@ public class UpgradeScreenHandler extends ScreenHandler {
                         playerInventory,
                         col + row * 9 + 9,
                         29 + col * 18,
-                        176 + row * 18
+                        198 + row * 18
                 ));
             }
         }
@@ -123,7 +123,7 @@ public class UpgradeScreenHandler extends ScreenHandler {
                     playerInventory,
                     col,
                     29 + col * 18,
-                    234
+                    256
             ));
         }
 
@@ -878,12 +878,6 @@ public class UpgradeScreenHandler extends ScreenHandler {
      * но с шансом не выше 75%.
      */
     private Item findStreakTarget(ItemStack source, World world) {
-        Item exactTarget = findTargetByMultiplier(source, 2.0, world);
-
-        if (exactTarget != null) {
-            return exactTarget;
-        }
-
         if (source.isEmpty() || world == null) {
             return null;
         }
@@ -895,8 +889,19 @@ public class UpgradeScreenHandler extends ScreenHandler {
             return null;
         }
 
-        double desiredValue = sourceValue * 2.0;
+        // Сначала проверяем стандартную цель около 2x, но не допускаем
+        // стоимость выше 2x: это означало бы шанс ниже 50%.
+        Item exactTarget = findTargetByMultiplier(source, 2.0, world);
+        if (exactTarget != null) {
+            int exactValue = getItemValue(exactTarget.getDefaultStack(), pricing);
+            double exactChance = sourceValue * 100.0 / exactValue;
+            if (exactChance > 50.0 && exactChance <= MAX_UPGRADE_CHANCE) {
+                return exactTarget;
+            }
+        }
+
         double minimumTargetValue = sourceValue / (MAX_UPGRADE_CHANCE / 100.0);
+        double maximumTargetValueExclusive = sourceValue * 2.0;
 
         Item bestItem = null;
         double bestDifference = Double.MAX_VALUE;
@@ -913,12 +918,16 @@ public class UpgradeScreenHandler extends ScreenHandler {
 
             int candidateValue = getItemValue(candidateStack, pricing);
 
+            // Запасной предмет допускается только при шансе строго выше 50%
+            // и не выше 75%: стоимость цели строго меньше 2x, но не меньше
+            // стоимости исходного предмета / 0.75.
             if (candidateValue <= sourceValue
-                    || candidateValue < minimumTargetValue) {
+                    || candidateValue < minimumTargetValue
+                    || candidateValue >= maximumTargetValueExclusive) {
                 continue;
             }
 
-            double difference = Math.abs(candidateValue - desiredValue);
+            double difference = Math.abs(candidateValue - maximumTargetValueExclusive);
 
             if (difference < bestDifference
                     || (Double.compare(difference, bestDifference) == 0
