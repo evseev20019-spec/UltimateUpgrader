@@ -568,9 +568,10 @@ public class UpgradeScreenHandler extends ScreenHandler {
             if (!player.getWorld().isClient) {
                 ItemStack source = upgradeInventory.getStack(0);
 
-                // Количество целевых предметов не может превышать
-                // количество предметов в исходном стеке.
-                if (source.isEmpty() || quantity > source.getCount()) {
+                // Количество целевых предметов ограничено исходным стеком
+                // и максимальным размером стака выбранного предмета.
+                if ((!source.isEmpty() && quantity > source.getCount())
+                        || quantity > selected.getMaxCount()) {
                     return false;
                 }
 
